@@ -52,6 +52,38 @@ func TestOnlineIndexMayOmitRevisionLinks(t *testing.T) {
 	}
 }
 
+func TestOnlineReviewUsesPageRevisionWhenIndexOmitsIt(t *testing.T) {
+	catalog, _, index := fixture()
+	index = strings.ReplaceAll(index, "?revision=r1", "")
+	index += "\n- [Second page](https://yandex.ru/support/tracker/ru/api/issues/second.md)\n"
+
+	for _, revision := range []string{"r2", "r3"} {
+		t.Run(revision, func(t *testing.T) {
+			fetch := func(_ context.Context, address string) ([]byte, error) {
+				if strings.HasSuffix(address, "/llms.txt") {
+					return []byte(index), nil
+				}
+				pageRevision := "r2"
+				if strings.HasSuffix(address, "/second.md") {
+					pageRevision = revision
+				}
+				return []byte("> **Documentation Index:** Fetch the complete configuration index at https://yandex.ru/support/tracker/ru/llms.txt?revision=" + pageRevision + "\n"), nil
+			}
+
+			review, candidate, _, err := apidoc.ReviewOnline(t.Context(), catalog, apidoc.Documents{}, apidoc.Models{}, fetch)
+			if revision == "r3" {
+				if err == nil || !strings.Contains(err.Error(), "revision mismatch") {
+					t.Fatalf("mixed revisions: %v", err)
+				}
+				return
+			}
+			if err != nil || review.Revision != "r2" || candidate.Revision != "r2" {
+				t.Fatalf("review revision %q, candidate revision %q, error %v", review.Revision, candidate.Revision, err)
+			}
+		})
+	}
+}
+
 func TestHTTPFetcherReportsTransportStatusReadAndSizeErrors(t *testing.T) {
 	for _, tc := range []struct {
 		status    int
@@ -85,6 +117,52 @@ func TestHTTPFetcherReportsTransportStatusReadAndSizeErrors(t *testing.T) {
 	}
 	if _, err := apidoc.HTTPFetcher(&http.Client{})(context.Background(), "://"); err == nil {
 		t.Fatal("bad URL accepted")
+	}
+}
+
+func TestHTTPFetcherRetriesTemporaryStatusWithinBudget(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		status     int
+		retryAfter string
+		failures   int
+		wantCalls  int
+		wantError  string
+	}{
+		{"rate limited", http.StatusTooManyRequests, "0", 1, 2, ""},
+		{"service unavailable", http.StatusServiceUnavailable, "Sat, 01 Jan 2000 00:00:00 GMT", 1, 2, ""},
+		{"attempt limit", http.StatusTooManyRequests, "0", 3, 3, "HTTP 429"},
+		{"server requests longer wait", http.StatusTooManyRequests, "60", 1, 1, "Retry-After exceeds"},
+		{"missing page", http.StatusNotFound, "0", 1, 1, "HTTP 404"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			client := &http.Client{Transport: memoryTransport(func(*http.Request) (*http.Response, error) {
+				calls++
+				status := http.StatusOK
+				if calls <= tc.failures {
+					status = tc.status
+				}
+				return &http.Response{
+					StatusCode: status,
+					Header:     http.Header{"Retry-After": {tc.retryAfter}},
+					Body:       io.NopCloser(strings.NewReader("document")),
+				}, nil
+			})}
+			data, err := apidoc.HTTPFetcher(client)(t.Context(), "https://fixture.test/doc.md")
+			if calls != tc.wantCalls {
+				t.Fatalf("got %d requests, want %d", calls, tc.wantCalls)
+			}
+			if tc.wantError != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantError) {
+					t.Fatalf("got %v, want error containing %q", err, tc.wantError)
+				}
+				return
+			}
+			if err != nil || string(data) != "document" {
+				t.Fatalf("got %q, %v", data, err)
+			}
+		})
 	}
 }
 

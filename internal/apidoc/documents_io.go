@@ -23,7 +23,8 @@ func CaptureDocuments(ctx context.Context, sources Sources, fetch Fetcher) (Docu
 	failures := make(chan error, len(sources.Pages))
 
 	var workers sync.WaitGroup
-	for range 8 {
+	// Keep concurrent requests to the public documentation low.
+	for range 2 {
 		workers.Go(func() {
 			for index := range jobs {
 				page := sources.Pages[index]

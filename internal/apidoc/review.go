@@ -80,12 +80,27 @@ func ReviewOnline(ctx context.Context, catalog Catalog, baseline Documents, mode
 		return Review{}, Documents{}, index, err
 	}
 
-	candidate.Revision = catalog.Revision
 	if match := documentationRevisionPattern.FindSubmatch(index); match != nil {
 		candidate.Revision = string(match[1])
 	}
 
+	for _, page := range candidate.Pages {
+		if page.indexRevision == "" {
+			continue
+		}
+
+		if candidate.Revision != "" && page.indexRevision != candidate.Revision {
+			return Review{}, Documents{}, index, fmt.Errorf("live documentation revision mismatch: %s links to %s, expected %s", page.Path, page.indexRevision, candidate.Revision)
+		}
+
+		candidate.Revision = page.indexRevision
+	}
+
 	review := CompareDocuments(baseline, candidate, models)
+	if candidate.Revision == "" && len(review.Changes) == 0 {
+		candidate.Revision = catalog.Revision
+		review.Revision = candidate.Revision
+	}
 
 	return review, candidate, index, nil
 }

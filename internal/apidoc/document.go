@@ -13,6 +13,7 @@ import (
 var (
 	documentLinkPattern   = regexp.MustCompile(`\[([^\]]+)\]\([^)]*\)`)
 	documentRoutePattern  = regexp.MustCompile(`(?m)(GET|POST|PUT|PATCH|DELETE)\s+(?:https://api\.tracker\.yandex\.net)?(/v[23]/[^\s<\x60?]+)`)
+	documentIndexRevision = regexp.MustCompile(`(?m)^> \*\*Documentation Index:\*\* Fetch the complete configuration index at https://yandex\.ru/support/tracker/ru/llms\.txt\?revision=(r[0-9]+)\s*$`)
 	documentStatusPattern = regexp.MustCompile("(?:кодом|код)\\s+`?([2-5][0-9]{2})")
 )
 
@@ -32,6 +33,8 @@ type Document struct {
 	Signatures []string          `json:"signatures,omitempty"`
 	Fields     []DocumentField   `json:"fields,omitempty"`
 	Examples   []DocumentExample `json:"examples,omitempty"`
+
+	indexRevision string
 }
 
 // DocumentField identifies a table member and fingerprints its complete row.
@@ -65,6 +68,10 @@ type documentParser struct {
 // Description changes remain visible through row digests even without a type change.
 func ExtractDocument(path string, body []byte) (Document, error) {
 	p := documentParser{document: Document{Path: path, Digest: ContentDigest(body)}, lines: strings.Split(string(body), "\n")}
+	if match := documentIndexRevision.FindSubmatch(body); match != nil {
+		p.document.indexRevision = string(match[1])
+	}
+
 	for _, match := range documentRoutePattern.FindAllStringSubmatch(string(body), -1) {
 		signature := match[1] + " " + strings.TrimRight(match[2], "/")
 		if !containsString(p.document.Signatures, signature) {

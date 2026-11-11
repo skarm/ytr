@@ -8,6 +8,9 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"strconv"
+	"strings"
+	"time"
 )
 
 var revisionQueryPattern = regexp.MustCompile(`[?&]revision=r[0-9]+`)
@@ -17,33 +20,79 @@ type Fetcher func(context.Context, string) ([]byte, error)
 
 // HTTPFetcher returns a Fetcher that reads public documents with a 4 MiB per-document bound.
 func HTTPFetcher(client *http.Client) Fetcher {
-	return func(ctx context.Context, url string) ([]byte, error) {
-		req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
-		if err != nil {
-			return nil, err
-		}
+	return func(ctx context.Context, address string) ([]byte, error) {
+		const maxAttempts = 3
 
-		response, err := client.Do(req)
-		if err != nil {
-			return nil, err
-		}
-		defer func() { _ = response.Body.Close() }()
+		for attempt := 1; ; attempt++ {
+			req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+			if err != nil {
+				return nil, err
+			}
 
-		if response.StatusCode != 200 {
-			return nil, fmt.Errorf("documentation returned HTTP %d", response.StatusCode)
-		}
+			response, err := client.Do(req)
+			if err != nil {
+				return nil, err
+			}
 
-		body, err := io.ReadAll(io.LimitReader(response.Body, (4<<20)+1))
-		if err != nil {
-			return nil, err
-		}
+			if response.StatusCode == http.StatusOK {
+				return readDocument(response.Body)
+			}
 
-		if len(body) > 4<<20 {
-			return nil, errors.New("documentation exceeds 4 MiB")
-		}
+			_ = response.Body.Close()
+			statusErr := fmt.Errorf("documentation returned HTTP %d", response.StatusCode)
+			if attempt == maxAttempts || (response.StatusCode != http.StatusTooManyRequests && response.StatusCode != http.StatusServiceUnavailable) {
+				return nil, statusErr
+			}
 
-		return body, nil
+			delay, ok := retryDelay(response.Header.Get("Retry-After"), time.Duration(attempt)*time.Second)
+			if !ok {
+				return nil, fmt.Errorf("%w (Retry-After exceeds 30 seconds)", statusErr)
+			}
+
+			timer := time.NewTimer(delay)
+			select {
+			case <-timer.C:
+			case <-ctx.Done():
+				timer.Stop()
+				return nil, ctx.Err()
+			}
+		}
 	}
+}
+
+func retryDelay(header string, fallback time.Duration) (time.Duration, bool) {
+	const maxDelay = 30 * time.Second
+
+	header = strings.TrimSpace(header)
+	if seconds, err := strconv.ParseUint(header, 10, 64); err == nil || errors.Is(err, strconv.ErrRange) {
+		if seconds > uint64(maxDelay/time.Second) {
+			return 0, false
+		}
+		return time.Duration(seconds) * time.Second, true
+	}
+
+	if date, err := http.ParseTime(header); err == nil {
+		delay := max(time.Until(date), 0)
+		return delay, delay <= maxDelay
+	}
+
+	return fallback, true
+}
+
+func readDocument(body io.ReadCloser) ([]byte, error) {
+	defer func() { _ = body.Close() }()
+
+	const limit = 4 << 20
+	data, err := io.ReadAll(io.LimitReader(body, limit+1))
+	if err != nil {
+		return nil, err
+	}
+
+	if len(data) > limit {
+		return nil, errors.New("documentation exceeds 4 MiB")
+	}
+
+	return data, nil
 }
 
 // ContentDigest ignores only the documentation renderer's revision query suffix.
