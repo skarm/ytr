@@ -20,6 +20,29 @@ import (
 
 type localTransport func(*http.Request) (*http.Response, error)
 
+func TestOnlineReportRejectsInventoryDirectoryBeforeFetching(t *testing.T) {
+	acceptanceFixture(t)
+	original := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = original })
+	http.DefaultTransport = localTransport(func(*http.Request) (*http.Response, error) {
+		t.Error("unsafe report target reached HTTP")
+		return nil, errors.New("unexpected request")
+	})
+	absolute, err := filepath.Abs("api")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dirs := []string{"api", "./api", "new/../api", absolute}
+	if err := os.Symlink(absolute, "alias"); err == nil {
+		dirs = append(dirs, "alias")
+	}
+	for _, directory := range dirs {
+		if err := execute(true, directory, "", ""); err == nil || !strings.Contains(err.Error(), "inventory directory") {
+			t.Errorf("report target %q: %v", directory, err)
+		}
+	}
+}
+
 func TestOnlineCommandChecksBothSuccessAndFailure(t *testing.T) {
 	t.Chdir(t.TempDir())
 	os.Mkdir("api", 0o755)

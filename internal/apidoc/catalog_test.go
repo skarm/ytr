@@ -130,6 +130,16 @@ func TestInventoryRejectsPagePathThatDiffersFromItsURL(t *testing.T) {
 	}
 }
 
+func TestInventoryRejectsStaleIndexRevision(t *testing.T) {
+	catalog, sources, index := fixture()
+	if err := apidoc.Check(catalog, sources, strings.ReplaceAll(index, "revision=r1", "revision=r2")); err == nil {
+		t.Fatal("index pointing to a different revision accepted")
+	}
+	if err := apidoc.Check(catalog, sources, strings.ReplaceAll(index, "?revision=r1", "")); err != nil {
+		t.Fatalf("unpinned live index rejected: %v", err)
+	}
+}
+
 func TestInventoryRequiresTheOperationsPrimarySourcePage(t *testing.T) {
 	catalog, sources, index := fixture()
 	catalog.Operations[0].Source = "api/issues/missing-page.md"

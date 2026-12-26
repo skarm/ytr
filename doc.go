@@ -1,5 +1,5 @@
-// Package ytr is a standalone client for every HTTP operation published in the
-// Yandex Tracker API reference. It preserves custom fields and raw JSON rather
+// Package ytr is a standalone client for the HTTP operations in the reviewed
+// Yandex Tracker API snapshot. It preserves custom fields and raw JSON rather
 // than imposing a partial schema on a configurable Tracker installation.
 //
 // Clients may be shared by goroutines. Token sources and HTTP transports supplied

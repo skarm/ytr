@@ -29,6 +29,11 @@ func CaptureDocuments(ctx context.Context, sources Sources, fetch Fetcher) (Docu
 			for index := range jobs {
 				page := sources.Pages[index]
 
+				if err := ctx.Err(); err != nil {
+					failures <- fmt.Errorf("%s: %w", page.Path, err)
+					continue
+				}
+
 				body, err := fetch(ctx, stripURLQuery(page.URL))
 				if err == nil {
 					result.Pages[index], err = ExtractDocument(page.Path, body)
@@ -62,6 +67,12 @@ func CaptureDocuments(ctx context.Context, sources Sources, fetch Fetcher) (Docu
 
 // LocalDocuments reads a developer-selected directory of downloaded Markdown.
 func LocalDocuments(ctx context.Context, sources Sources, directory string) (Documents, error) {
+	root, err := os.OpenRoot(directory)
+	if err != nil {
+		return Documents{}, err
+	}
+	defer func() { _ = root.Close() }()
+
 	return CaptureDocuments(ctx, sources, func(_ context.Context, address string) ([]byte, error) {
 		for _, page := range sources.Pages {
 			if stripURLQuery(page.URL) == address {
@@ -69,7 +80,7 @@ func LocalDocuments(ctx context.Context, sources Sources, directory string) (Doc
 					return nil, errors.New("unsafe documentation path")
 				}
 
-				return os.ReadFile(filepath.Join(directory, filepath.FromSlash(page.Path))) // #nosec G304 -- Directory is explicitly selected by the local developer; relative inventory paths are validated above.
+				return root.ReadFile(filepath.FromSlash(page.Path))
 			}
 		}
 
@@ -100,7 +111,7 @@ func CheckDocuments(documents Documents, catalog Catalog, sources Sources) error
 		}
 
 		page, exists := byPath[document.Path]
-		if !exists || seen[document.Path] || document.Digest != page.ContentSHA256 || len(document.SHA256) != 64 {
+		if !exists || seen[document.Path] || document.Digest != page.ContentSHA256 || len(document.SHA256) != 64 || document.SHA256 != page.SHA256 {
 			return fmt.Errorf("documentation snapshot %s: source hash or identity mismatch", document.Path)
 		}
 
@@ -131,13 +142,34 @@ func VerifyCapturedDocuments(expected, actual Documents) error {
 	}
 
 	pages := map[string]Document{}
+
 	for _, page := range actual.Pages {
+		if page.indexRevision != "" && page.indexRevision != expected.Revision {
+			return fmt.Errorf("pinned document %s references revision %s, expected %s", page.Path, page.indexRevision, expected.Revision)
+		}
+
 		pages[page.Path] = page
 	}
 
 	for _, page := range expected.Pages {
 		other, exists := pages[page.Path]
-		if !exists || !bytes.Equal(documentFactBytes(page), documentFactBytes(other)) {
+		if !exists {
+			return fmt.Errorf("candidate page %s is missing from pinned sources or duplicated", page.Path)
+		}
+
+		delete(pages, page.Path)
+
+		want, err := documentFactBytes(page)
+		if err != nil {
+			return fmt.Errorf("candidate facts for %s: %w", page.Path, err)
+		}
+
+		got, err := documentFactBytes(other)
+		if err != nil {
+			return fmt.Errorf("pinned facts for %s: %w", page.Path, err)
+		}
+
+		if !bytes.Equal(want, got) {
 			return fmt.Errorf("candidate facts for %s differ from the pinned official source; create a fresh report", page.Path)
 		}
 	}
@@ -188,7 +220,7 @@ func checkCapturedSignatures(document Document, page Page) error {
 	return nil
 }
 
-func documentFactBytes(document Document) []byte {
+func documentFactBytes(document Document) ([]byte, error) {
 	document.SHA256 = ""
 
 	document.Fields = append([]DocumentField(nil), document.Fields...)
@@ -201,7 +233,5 @@ func documentFactBytes(document Document) []byte {
 		document.Examples[i].Line = 0
 	}
 
-	data, _ := json.Marshal(document)
-
-	return data
+	return json.Marshal(document)
 }

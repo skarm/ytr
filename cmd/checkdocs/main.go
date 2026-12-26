@@ -65,6 +65,11 @@ func execute(online bool, report, snapshot, accept string) error {
 		return check(online)
 	}
 
+	report = filepath.Clean(report)
+	if err := checkReportDirectory(report); err != nil {
+		return err
+	}
+
 	catalog, sources, err := readInventory()
 	if err != nil {
 		return err
@@ -89,6 +94,11 @@ func execute(online bool, report, snapshot, accept string) error {
 		return err
 	}
 
+	// The output directory could have changed during the network requests.
+	if err := checkReportDirectory(report); err != nil {
+		return err
+	}
+
 	if err := apidoc.WriteReview(report, review, candidate, index); err != nil {
 		return err
 	}
@@ -97,6 +107,28 @@ func execute(online bool, report, snapshot, accept string) error {
 
 	if len(review.Changes) > 0 {
 		return fmt.Errorf("documentation changed: %d changes; inspect %s", len(review.Changes), filepath.Join(report, "report.txt"))
+	}
+
+	return nil
+}
+
+func checkReportDirectory(report string) error {
+	directory, err := os.Stat(report)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	inventory, err := os.Stat("api")
+	if err != nil {
+		return err
+	}
+
+	if os.SameFile(inventory, directory) {
+		return errors.New("checkdocs: report would overwrite index.txt in the inventory directory")
 	}
 
 	return nil

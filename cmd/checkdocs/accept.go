@@ -175,6 +175,10 @@ func verifyCandidate(ctx context.Context, stage string) error {
 
 	fetch := apidoc.HTTPFetcher(&http.Client{Timeout: 30 * time.Second})
 
+	if err := verifyPinnedIndex(ctx, documents, fetch); err != nil {
+		return err
+	}
+
 	replayed, err := apidoc.CaptureDocuments(ctx, sources, func(ctx context.Context, address string) ([]byte, error) {
 		return fetch(ctx, address+"?revision="+documents.Revision)
 	})
@@ -195,6 +199,42 @@ func verifyCandidate(ctx context.Context, stage string) error {
 		if output, err := command.CombinedOutput(); err != nil {
 			return fmt.Errorf("candidate rejected by go %s: %w\n%s", strings.Join(args, " "), err, output)
 		}
+	}
+
+	return nil
+}
+
+// Check coverage independently of the candidate and the index supplied with it.
+func verifyPinnedIndex(ctx context.Context, documents apidoc.Documents, fetch apidoc.Fetcher) error {
+	const base = "https://yandex.ru/support/tracker/ru/"
+
+	digits, ok := strings.CutPrefix(documents.Revision, "r")
+	if !ok || digits == "" || strings.Trim(digits, "0123456789") != "" {
+		return fmt.Errorf("invalid pinned revision %q", documents.Revision)
+	}
+
+	index, err := fetch(ctx, base+"llms.txt?revision="+documents.Revision)
+	if err != nil {
+		return fmt.Errorf("cannot verify candidate against pinned index: %w", err)
+	}
+
+	if err := apidoc.CheckIndexRevision(string(index), documents.Revision); err != nil {
+		return fmt.Errorf("cannot verify candidate against pinned index: %w", err)
+	}
+
+	pages := apidoc.IndexURLs(string(index))
+
+	for _, page := range documents.Pages {
+		address := base + page.Path
+		if !pages[address] {
+			return fmt.Errorf("candidate page %s absent from pinned index", page.Path)
+		}
+
+		delete(pages, address)
+	}
+
+	if len(pages) != 0 {
+		return fmt.Errorf("candidate omits %d pages from pinned index", len(pages))
 	}
 
 	return nil
@@ -255,6 +295,10 @@ func writeRevisionFile(source, target, revision string) error {
 	var value map[string]json.RawMessage
 	if err := apidoc.ReadJSON(source, &value); err != nil {
 		return err
+	}
+
+	if value == nil {
+		return fmt.Errorf("%s: expected a JSON object with revision metadata", source)
 	}
 
 	data, err := json.Marshal(revision)

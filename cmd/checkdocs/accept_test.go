@@ -146,25 +146,32 @@ func TestAcceptRejectsNewUnclassifiedDocumentedRoute(t *testing.T) {
 }
 
 func TestAcceptRejectsUnresolvedDocumentedTypeChange(t *testing.T) {
-	directory, review := changedSourceReview(t, "api/issues/create-issue.md", func(document *apidoc.Document) {
-		for i := range document.Fields {
-			field := &document.Fields[i]
-			if field.Name == "unique" && strings.Contains(field.Section, "#query") {
-				field.Type, field.Digest = "Логический", strings.Repeat("c", 64)
-				return
+	for _, tc := range []struct{ path, key, model, field string }{
+		{"api/issues/create-issue.md", "unique", "CreateIssueRequestBody", "Unique"},
+		{"api/filters/create-filter.md", "groupBy", "CreateFilterRequestBody", "GroupBy"},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			directory, review := changedSourceReview(t, tc.path, func(document *apidoc.Document) {
+				for i := range document.Fields {
+					field := &document.Fields[i]
+					if field.Name == tc.key && strings.Contains(field.Section, "#query") {
+						field.Type, field.Digest = "Логический", strings.Repeat("c", 64)
+						return
+					}
+				}
+				t.Fatal("missing independent source field")
+			})
+			if len(review.Disagreements) != 1 || review.Disagreements[0].Target.Field != tc.field {
+				t.Fatalf("lost precise type disagreement: %+v", review.Disagreements)
 			}
-		}
-		t.Fatal("missing independent source field")
-	})
-	if len(review.Disagreements) != 1 || review.Disagreements[0].Target.Field != "Unique" {
-		t.Fatalf("lost precise type disagreement: %+v", review.Disagreements)
-	}
-	err := acceptReviewWithVerifier(t.Context(), directory, func(context.Context, string) error {
-		t.Fatal("unresolved scalar type reached the verifier")
-		return nil
-	})
-	if err == nil || !strings.Contains(err.Error(), "unresolved type disagreement") || !strings.Contains(err.Error(), "CreateIssueRequestBody.Unique") {
-		t.Fatalf("stale type accepted or rejected for the wrong reason: %v", err)
+			err := acceptReviewWithVerifier(t.Context(), directory, func(context.Context, string) error {
+				t.Fatal("unresolved documented type reached the verifier")
+				return nil
+			})
+			if err == nil || !strings.Contains(err.Error(), "unresolved type disagreement") || !strings.Contains(err.Error(), tc.model+"."+tc.field) {
+				t.Fatalf("stale type accepted or rejected for the wrong reason: %v", err)
+			}
+		})
 	}
 }
 
@@ -500,9 +507,71 @@ func stubPinnedDocumentation(t *testing.T, body string) {
 	original := http.DefaultTransport
 	t.Cleanup(func() { http.DefaultTransport = original })
 	http.DefaultTransport = localTransport(func(request *http.Request) (*http.Response, error) {
+		if request.URL.String() == "https://yandex.ru/support/tracker/ru/llms.txt?revision=r1" {
+			index := "- [Items](https://yandex.ru/support/tracker/ru/api/items.md?revision=r1)\n"
+			return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(index))}, nil
+		}
 		if request.URL.String() != "https://yandex.ru/support/tracker/ru/api/items.md?revision=r1" {
 			t.Errorf("source replay did not pin its revision: %s", request.URL)
 		}
 		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body))}, nil
 	})
+}
+
+func TestWriteRevisionFileRejectsNull(t *testing.T) {
+	dir := t.TempDir()
+	source, target := filepath.Join(dir, "requests.json"), filepath.Join(dir, "updated.json")
+	if err := os.WriteFile(source, []byte("null"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeRevisionFile(source, target, "r2"); err == nil {
+		t.Fatal("expected an inventory object")
+	}
+	if _, err := os.Stat(target); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unexpected output: %v", err)
+	}
+}
+
+func TestVerifyCandidateRejectsIncompleteIndex(t *testing.T) {
+	body := "GET https://api.tracker.yandex.net/v3/items\n"
+	stage := verificationFixture(t, body)
+	original := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = original })
+	http.DefaultTransport = localTransport(func(request *http.Request) (*http.Response, error) {
+		reply := body
+		if request.URL.String() == "https://yandex.ru/support/tracker/ru/llms.txt?revision=r1" {
+			reply = "- [Items](https://yandex.ru/support/tracker/ru/api/items.md?revision=r1)\n- [Missing](https://yandex.ru/support/tracker/ru/api/missing.md?revision=r1)\n"
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(reply))}, nil
+	})
+	if err := verifyCandidate(t.Context(), stage); err == nil || !strings.Contains(err.Error(), "pinned index") {
+		t.Fatalf("incomplete candidate accepted or rejected for the wrong reason: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(stage, "generated.txt")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("generation ran for an incomplete index: %v", err)
+	}
+}
+
+func TestVerifyPinnedIndexRejectsInvalidRevisionBeforeFetch(t *testing.T) {
+	for _, revision := range []string{"", "r", "r1&revision=r2", "r1#fragment", "r-1"} {
+		err := verifyPinnedIndex(t.Context(), apidoc.Documents{Revision: revision}, func(context.Context, string) ([]byte, error) {
+			t.Errorf("sent invalid revision %q", revision)
+			return nil, nil
+		})
+		if err == nil {
+			t.Errorf("accepted revision %q", revision)
+		}
+	}
+}
+
+func TestVerifyPinnedIndexChecksPageRevision(t *testing.T) {
+	documents := apidoc.Documents{Revision: "r1", Pages: []apidoc.Document{{Path: "api/items.md"}}}
+	for _, suffix := range []string{"", "?revision=r1", "?revision=r2"} {
+		err := verifyPinnedIndex(t.Context(), documents, func(context.Context, string) ([]byte, error) {
+			return []byte("- [Items](https://yandex.ru/support/tracker/ru/api/items.md" + suffix + ")\n"), nil
+		})
+		if (err != nil) != (suffix == "?revision=r2") {
+			t.Errorf("pinned index suffix %q: %v", suffix, err)
+		}
+	}
 }

@@ -11,14 +11,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 )
-
-var documentationRevisionPattern = regexp.MustCompile(`revision=(r[0-9]+)`)
 
 // DocumentationChange describes source changes and their concrete SDK owners.
 type DocumentationChange struct {
@@ -61,6 +58,11 @@ func ReviewOnline(ctx context.Context, catalog Catalog, baseline Documents, mode
 		return Review{}, Documents{}, nil, err
 	}
 
+	revision, err := indexRevision(string(index))
+	if err != nil {
+		return Review{}, Documents{}, index, err
+	}
+
 	urls := IndexURLs(string(index))
 	if len(urls) == 0 {
 		return Review{}, Documents{}, nil, errors.New("live documentation index has no API pages")
@@ -80,9 +82,7 @@ func ReviewOnline(ctx context.Context, catalog Catalog, baseline Documents, mode
 		return Review{}, Documents{}, index, err
 	}
 
-	if match := documentationRevisionPattern.FindSubmatch(index); match != nil {
-		candidate.Revision = string(match[1])
-	}
+	candidate.Revision = revision
 
 	for _, page := range candidate.Pages {
 		if page.indexRevision == "" {

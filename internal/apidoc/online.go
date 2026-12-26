@@ -13,7 +13,9 @@ import (
 	"time"
 )
 
-var revisionQueryPattern = regexp.MustCompile(`[?&]revision=r[0-9]+`)
+// Keep the delimiter after a complete renderer revision. A numeric prefix
+// of a longer query value is part of the reviewed content.
+var revisionQueryPattern = regexp.MustCompile(`[?&]revision=r[0-9]+($|[#&\s)"'<>])`)
 
 // Fetcher retrieves a public documentation page.
 type Fetcher func(context.Context, string) ([]byte, error)
@@ -39,6 +41,7 @@ func HTTPFetcher(client *http.Client) Fetcher {
 			}
 
 			_ = response.Body.Close()
+
 			statusErr := fmt.Errorf("documentation returned HTTP %d", response.StatusCode)
 			if attempt == maxAttempts || (response.StatusCode != http.StatusTooManyRequests && response.StatusCode != http.StatusServiceUnavailable) {
 				return nil, statusErr
@@ -68,6 +71,7 @@ func retryDelay(header string, fallback time.Duration) (time.Duration, bool) {
 		if seconds > uint64(maxDelay/time.Second) {
 			return 0, false
 		}
+
 		return time.Duration(seconds) * time.Second, true
 	}
 
@@ -83,6 +87,7 @@ func readDocument(body io.ReadCloser) ([]byte, error) {
 	defer func() { _ = body.Close() }()
 
 	const limit = 4 << 20
+
 	data, err := io.ReadAll(io.LimitReader(body, limit+1))
 	if err != nil {
 		return nil, err
@@ -99,6 +104,6 @@ func readDocument(body io.ReadCloser) ([]byte, error) {
 // Pinned and live pages have identical text but different link presentation.
 // The source inventory also retains the original, unnormalized SHA-256.
 func ContentDigest(body []byte) string {
-	canonical := revisionQueryPattern.ReplaceAll(body, nil)
+	canonical := revisionQueryPattern.ReplaceAll(body, []byte("$1"))
 	return fmt.Sprintf("%x", sha256.Sum256(canonical))
 }

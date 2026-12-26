@@ -134,6 +134,12 @@ func (p *documentParser) consume(index *int) error {
 }
 
 func (p *documentParser) updateSection(line string) {
+	// Renderer metadata precedes the title. Embedded articles can contain
+	// their own titles inside an active response section or cut.
+	if strings.HasPrefix(line, "# ") && p.major == "" && len(p.cuts) == 0 {
+		p.group, p.required = "", ""
+	}
+
 	if strings.HasPrefix(line, "## ") {
 		p.major, p.group, p.required, p.status = line[3:], "", "", 0
 		p.cuts, p.columns = nil, nil
@@ -201,7 +207,7 @@ func (p *documentParser) addRow(line string, start int) {
 		return
 	}
 
-	canonical := revisionQueryPattern.ReplaceAllString(strings.Join(strings.Fields(line), " "), "")
+	canonical := revisionQueryPattern.ReplaceAllString(strings.Join(strings.Fields(line), " "), "$1")
 
 	field := DocumentField{Section: p.section(), Name: cells[0], Required: p.required, Line: start, Digest: fmt.Sprintf("%x", sha256.Sum256([]byte(canonical)))}
 	if len(cells) != len(p.columns) {

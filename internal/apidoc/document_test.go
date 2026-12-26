@@ -205,7 +205,7 @@ func TestCapturedFactsCannotBeForgedByKeepingSourceHash(t *testing.T) {
 }
 
 func TestSnapshotBindsDeclaredRoutesToIndependentSourceFacts(t *testing.T) {
-	page := apidoc.Page{Path: "api/item.md", ContentSHA256: "canonical", Signatures: []string{"GET /v3/items/{itemID}"}}
+	page := apidoc.Page{Path: "api/item.md", SHA256: strings.Repeat("a", 64), ContentSHA256: "canonical", Signatures: []string{"GET /v3/items/{itemID}"}}
 	sources := apidoc.Sources{Pages: []apidoc.Page{page}}
 	document := apidoc.Document{Path: page.Path, Digest: page.ContentSHA256, SHA256: strings.Repeat("a", 64), Signatures: []string{"GET /v3/items/{id}"}}
 	snapshot := apidoc.Documents{Version: 1, Revision: "r1", Pages: []apidoc.Document{document}}
@@ -812,5 +812,92 @@ func TestDocumentationSnapshotRejectsWindowsPathSeparators(t *testing.T) {
 	snapshot := apidoc.Documents{Version: 1, Revision: "r1", Pages: []apidoc.Document{{Path: page.Path, Digest: page.ContentSHA256, SHA256: strings.Repeat("a", 64)}}}
 	if err := apidoc.CheckDocuments(snapshot, apidoc.Catalog{Revision: "r1"}, sources); err == nil || !strings.Contains(err.Error(), "unsafe documentation snapshot path") {
 		t.Fatalf("platform-dependent snapshot path accepted: %v", err)
+	}
+}
+
+func TestLocalDocumentsRejectsEscapingSymlink(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "page.md"), []byte("outside"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "api")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	sources := apidoc.Sources{Pages: []apidoc.Page{{Path: "api/page.md", URL: "https://fixture.test/page.md"}}}
+	if _, err := apidoc.LocalDocuments(t.Context(), sources, root); err == nil {
+		t.Fatal("snapshot followed a symlink outside the selected directory")
+	}
+}
+
+func TestCaptureDocumentsSkipsCanceledFetches(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, sources, _ := fixture()
+	_, err := apidoc.CaptureDocuments(ctx, sources, func(context.Context, string) ([]byte, error) {
+		t.Error("fetch started after cancellation")
+		return nil, nil
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancellation lost: %v", err)
+	}
+}
+
+func TestCheckDocumentsRejectsChangedRawHash(t *testing.T) {
+	catalog, sources, _ := fixture()
+	page := sources.Pages[0]
+	docs := apidoc.Documents{Version: 1, Revision: catalog.Revision, Pages: []apidoc.Document{{Path: page.Path, Digest: page.ContentSHA256, SHA256: strings.Repeat("b", 64), Signatures: page.Signatures}}}
+	if err := apidoc.CheckDocuments(docs, catalog, sources); err == nil {
+		t.Fatal("snapshot raw hash mismatch ignored")
+	}
+}
+
+func TestVerifyCapturedDocumentsRejectsWrongPinnedRevision(t *testing.T) {
+	body := []byte("> **Documentation Index:** Fetch the complete configuration index at https://yandex.ru/support/tracker/ru/llms.txt?revision=r2\n")
+	page, err := apidoc.ExtractDocument("api/get.md", body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replayed := apidoc.Documents{Version: 1, Revision: "r1", Pages: []apidoc.Document{page}}
+	if err := apidoc.VerifyCapturedDocuments(replayed, replayed); err == nil {
+		t.Fatal("pinned replay accepted a different revision")
+	}
+}
+
+func TestServiceBannersDoNotMoveDocumentFields(t *testing.T) {
+	const table = "# Поля ответа\nПараметр | Тип данных\n---|---\nid | Строка\n## Формат ответа {#answer}\n{% cut \"Поля объекта\" %}\n# Подраздел\nПараметр | Тип данных\n---|---\nname | Строка\n"
+	const banner = "> **Documentation capabilities:** Search, read sources, and browse this documentation.\n> **Documentation Index:** https://yandex.ru/support/tracker/ru/llms.txt?revision=r1\n> **MCP server:** Connect to <https://yandex.ru/docs/mcp>\n\n"
+	before, err := apidoc.ExtractDocument("api/item.md", []byte(table))
+	if err != nil || len(before.Fields) != 2 || !strings.Contains(before.Fields[1].Section, "#answer") {
+		t.Fatal(before, err)
+	}
+	after, err := apidoc.ExtractDocument("api/item.md", []byte(banner+table))
+	if err != nil || len(after.Fields) != 2 || after.Fields[0].Section != before.Fields[0].Section || after.Fields[0].Digest != before.Fields[0].Digest {
+		t.Fatalf("service banner changed field identity: %v, %v", after.Fields, err)
+	}
+}
+
+func TestVerifyCapturedDocumentsRequiresUniqueCoverage(t *testing.T) {
+	a, b := apidoc.Document{Path: "api/a.md"}, apidoc.Document{Path: "api/b.md"}
+	snapshot := func(pages ...apidoc.Document) apidoc.Documents {
+		return apidoc.Documents{Version: 1, Revision: "r1", Pages: pages}
+	}
+	if err := apidoc.VerifyCapturedDocuments(snapshot(a, b), snapshot(b, a)); err != nil {
+		t.Fatal(err)
+	}
+	if err := apidoc.VerifyCapturedDocuments(snapshot(a, a), snapshot(a, b)); err == nil {
+		t.Fatal("duplicate candidate hid a missing page")
+	}
+	if err := apidoc.VerifyCapturedDocuments(snapshot(a, a), snapshot(a, a)); err == nil {
+		t.Fatal("duplicate paths accepted in both snapshots")
+	}
+}
+
+func TestVerifyCapturedDocumentsRejectsUnencodableFacts(t *testing.T) {
+	snapshot := func(value string) apidoc.Documents {
+		return apidoc.Documents{Version: 1, Revision: "r1", Pages: []apidoc.Document{{Path: "api/a.md", Examples: []apidoc.DocumentExample{{Value: json.RawMessage(value)}}}}}
+	}
+	if err := apidoc.VerifyCapturedDocuments(snapshot("{"), snapshot("[")); err == nil {
+		t.Fatal("different malformed examples treated as equal")
 	}
 }

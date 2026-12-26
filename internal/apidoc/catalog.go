@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"go/token"
 	"io"
+	"net/url"
 	"os"
 	"regexp"
 	"slices"
@@ -143,6 +144,10 @@ func Check(c Catalog, s Sources, index string) error {
 		return err
 	}
 
+	if err := CheckIndexRevision(index, c.Revision); err != nil {
+		return err
+	}
+
 	if err := checkPages(s, index); err != nil {
 		return err
 	}
@@ -206,6 +211,54 @@ func IndexURLs(index string) map[string]bool {
 	}
 
 	return urls
+}
+
+// CheckIndexRevision validates explicit API page revisions. The live index
+// may omit the query parameter, in which case pages supply the revision.
+func CheckIndexRevision(index, expected string) error {
+	revision, err := indexRevision(index)
+	if err != nil {
+		return err
+	}
+
+	if revision != "" && revision != expected {
+		return fmt.Errorf("documentation index revision mismatch: got %s, expected %s", revision, expected)
+	}
+
+	return nil
+}
+
+func indexRevision(index string) (string, error) {
+	var revision string
+
+	for _, match := range apiPageLinkPattern.FindAllStringSubmatch(index, -1) {
+		link, _, _ := strings.Cut(match[1], "#")
+
+		_, query, found := strings.Cut(link, "?")
+		if !found {
+			continue
+		}
+
+		values, err := url.ParseQuery(query)
+		if err != nil {
+			return "", fmt.Errorf("invalid documentation index query: %w", err)
+		}
+
+		for _, value := range values["revision"] {
+			digits, ok := strings.CutPrefix(value, "r")
+			if !ok || digits == "" || strings.Trim(digits, "0123456789") != "" {
+				return "", fmt.Errorf("invalid documentation index revision %q", value)
+			}
+
+			if revision != "" && value != revision {
+				return "", fmt.Errorf("documentation index revision mismatch: %s and %s", revision, value)
+			}
+
+			revision = value
+		}
+	}
+
+	return revision, nil
 }
 
 func validateOperation(op Operation) error {

@@ -17,6 +17,33 @@ type memoryTransport func(*http.Request) (*http.Response, error)
 
 type errorReader struct{}
 
+func TestReviewOnlineUsesOnlyConsistentAPIPageRevisions(t *testing.T) {
+	catalog, _, index := fixture()
+	for _, test := range []struct {
+		suffix  string
+		wantErr bool
+	}{
+		{"", false},
+		{"?foo=1&revision=r1", false},
+		{"?revision=r2", true},
+		{"?revision=r1&revision=r2", true},
+		{"?revision=r1bad", true},
+	} {
+		raw := "- [Other](https://example.org/help?revision=r9)\n" + index +
+			"- [Second](https://yandex.ru/support/tracker/ru/api/second.md" + test.suffix + ")\n"
+		fetch := func(_ context.Context, address string) ([]byte, error) {
+			if strings.HasSuffix(address, "/llms.txt") {
+				return []byte(raw), nil
+			}
+			return []byte("page"), nil
+		}
+		_, candidate, _, err := apidoc.ReviewOnline(t.Context(), catalog, apidoc.Documents{}, apidoc.Models{}, fetch)
+		if (err != nil) != test.wantErr || err == nil && candidate.Revision != "r1" {
+			t.Errorf("suffix %q: revision=%q, err=%v", test.suffix, candidate.Revision, err)
+		}
+	}
+}
+
 func TestOnlineAuditDetectsDocumentationDrift(t *testing.T) {
 	_, sources, index := fixture()
 	body := []byte("documented endpoint")
@@ -237,4 +264,21 @@ func reviewSourceChanges(ctx context.Context, sources apidoc.Sources, fetch apid
 		return fmt.Errorf("documentation changed: %s", review.Changes[0].Source)
 	}
 	return nil
+}
+
+func TestReviewKeepsChangesToNonRevisionValues(t *testing.T) {
+	for _, suffix := range []string{"draft", ".1", "-beta", "%20more", "_tag"} {
+		capture := func(revision string) apidoc.Documents {
+			body := []byte("[link](api/page.md?revision=" + revision + suffix + ")")
+			doc, err := apidoc.ExtractDocument("api/page.md", body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return apidoc.Documents{Pages: []apidoc.Document{doc}}
+		}
+		review := apidoc.CompareDocuments(capture("r1"), capture("r2"), apidoc.Models{})
+		if len(review.Changes) != 1 || review.Changes[0].Kind != "prose_changed" {
+			t.Errorf("lost change in revision=r1%s", suffix)
+		}
+	}
 }
