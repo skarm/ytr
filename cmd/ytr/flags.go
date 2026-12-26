@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/skarm/ytr"
+	"github.com/skarm/ytr/internal/httpheader"
 )
 
 type settings struct {
@@ -48,6 +49,23 @@ func parseFlags(args []string, diagnostics io.Writer) (settings, []string, error
 		return s, nil, err
 	}
 
+	// An explicit empty string (e.g. -base-url "$ORIGIN") must not
+	// silently select the default origin or omit a requested input.
+	var empty string
+
+	flags.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "base-url", "data", "file", "filename", "field":
+			if f.Value.String() == "" {
+				empty = f.Name
+			}
+		}
+	})
+
+	if empty != "" {
+		return s, nil, usage("-" + empty + " must not be empty")
+	}
+
 	// Validate after flag parsing so flag's diagnostics never quote header values.
 	for _, raw := range s.headers.values {
 		option, err := parseHeaderOption(raw)
@@ -70,6 +88,10 @@ func (s settings) options() []ytr.CallOption {
 }
 
 func (s settings) validate(op ytr.Operation) error {
+	if s.all && !op.SupportsPagination() {
+		return fmt.Errorf("%w: %s cannot use -all", ytr.ErrOperationKind, op.Name)
+	}
+
 	if op.Request == "multipart" {
 		return s.validateUpload()
 	}
@@ -86,10 +108,6 @@ func (s settings) validate(op ytr.Operation) error {
 }
 
 func (s settings) validateUpload() error {
-	if s.all {
-		return usage("multipart operation cannot use -all")
-	}
-
 	if s.file == "" || s.data != "" {
 		return usage("multipart operation requires -file and cannot use -data")
 	}
@@ -103,7 +121,7 @@ func (s settings) validateUpload() error {
 		filename = filepath.Base(s.file)
 	}
 
-	if strings.ContainsAny(filename, "\r\n\x00") || !validHeaderText(s.field) {
+	if !httpheader.ValidFilename(filename) || !httpheader.ValidValue(s.field) {
 		return usage("invalid multipart filename or field name")
 	}
 
@@ -134,38 +152,17 @@ func (e *usageError) Unwrap() error { return e.cause }
 func parseHeaderOption(raw string) (ytr.CallOption, error) {
 	name, value, ok := strings.Cut(raw, ":")
 
-	name = strings.TrimSpace(name)
+	name = strings.Trim(name, " \t")
 	if !ok || name == "" {
 		return nil, errors.New("header must be Name: value")
 	}
 
-	value = strings.TrimSpace(value)
-	if !validHeaderText(value) {
-		return nil, errors.New("invalid header value")
-	}
-
-	for _, ch := range name {
-		if !strings.ContainsRune("!#$%&'*+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", ch) {
-			return nil, errors.New("invalid header name")
-		}
-	}
-
-	switch strings.ToLower(name) {
-	case "authorization", "x-org-id", "x-cloud-org-id", "host", "content-type", "content-length", "transfer-encoding":
-		return nil, fmt.Errorf("header %s is managed by the client", name)
+	value = strings.Trim(value, " \t")
+	if err := httpheader.Validate(name, value); err != nil {
+		return nil, err
 	}
 
 	return ytr.Header(name, value), nil
-}
-
-func validHeaderText(value string) bool {
-	for _, ch := range value {
-		if ch < 32 || ch == 127 {
-			return false
-		}
-	}
-
-	return true
 }
 
 func usage(message string) error { return &usageError{fmt.Errorf("ytr: %s", message)} }

@@ -66,10 +66,6 @@ func (r runner) openUploadInput(s settings) (ytr.File, func() error, error) {
 }
 
 func (r runner) download(ctx context.Context, client *ytr.Client, op ytr.Operation, args []string, s settings) error {
-	if s.all {
-		return fmt.Errorf("%w: download cannot use -all", ytr.ErrOperationKind)
-	}
-
 	response, err := client.Download(ctx, op.Name, args, s.options()...)
 	if err != nil {
 		return err

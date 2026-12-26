@@ -22,7 +22,7 @@ type memoryTransport func(*http.Request) (*http.Response, error)
 
 type closeReader struct {
 	io.Reader
-	close func()
+	close func() error
 }
 
 type errorWriter struct{ err error }
@@ -92,7 +92,7 @@ func TestCLIJSONOperationUsesPackageAndPreservesQuery(t *testing.T) {
 
 func TestCLILocalDiscoveryDoesNotReadCredentials(t *testing.T) {
 	r, out := command(nil)
-	r.getenv = func(string) string { t.Fatal("local discovery requested credentials"); return "" }
+	r.getenv = func(string) string { t.Error("local discovery requested credentials"); return "" }
 	if err := r.run(context.Background(), []string{"operations"}); err != nil {
 		t.Fatal(err)
 	}
@@ -115,11 +115,11 @@ func TestCLIStdinJSONAndMultipart(t *testing.T) {
 		}
 		reader, err := req.MultipartReader()
 		if err != nil {
-			t.Fatal(err)
+			return nil, err
 		}
 		part, err := reader.NextPart()
 		if err != nil {
-			t.Fatal(err)
+			return nil, err
 		}
 		body, _ := io.ReadAll(part)
 		if part.FormName() != "file" || part.FileName() != "stdin.txt" || string(body) != "binary\x00body" {
@@ -151,12 +151,37 @@ func TestCLIDownloadStreamsToOutput(t *testing.T) {
 	closed := false
 	r, out := command(func(req *http.Request) (*http.Response, error) {
 		v := response(200, "")
-		v.Body = closeReader{Reader: strings.NewReader("binary\x00data"), close: func() { closed = true }}
+		v.Body = closeReader{Reader: strings.NewReader("binary\x00data"), close: func() error {
+			closed = true
+			return nil
+		}}
 		return v, nil
 	})
 	err := r.run(context.Background(), []string{"DownloadIssueAttachment", "SDK-1", "2", "file.txt"})
 	if err != nil || out.String() != "binary\x00data" || !closed {
 		t.Fatal(out.String(), closed, err)
+	}
+}
+
+func TestCLIDownloadFailure(t *testing.T) {
+	args := []string{"DownloadIssueAttachment", "SDK-1", "2", "file.txt"}
+	r, out := command(func(*http.Request) (*http.Response, error) {
+		return response(http.StatusForbidden, "denied"), nil
+	})
+	var apiErr *ytr.APIError
+	if err := r.run(t.Context(), args); !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusForbidden || out.Len() != 0 {
+		t.Fatal(err, out.String())
+	}
+
+	writeErr, closeErr := errors.New("write failed"), errors.New("close failed")
+	r, _ = command(func(*http.Request) (*http.Response, error) {
+		v := response(http.StatusOK, "")
+		v.Body = closeReader{Reader: strings.NewReader("download"), close: func() error { return closeErr }}
+		return v, nil
+	})
+	r.stdout = errorWriter{writeErr}
+	if err := r.run(t.Context(), args); !errors.Is(err, writeErr) || !errors.Is(err, closeErr) || exitCode(err) != 1 {
+		t.Fatal(err)
 	}
 }
 
@@ -176,6 +201,13 @@ func TestCLIRejectsInvalidInputsBeforeHTTP(t *testing.T) {
 
 func TestCLIReportsInvalidRequestValuesAsUsageErrors(t *testing.T) {
 	for _, args := range [][]string{
+		{"-base-url", "", "GetCurrentUser"},
+		{"-data=", "CreateIssue"},
+		{"-file=", "GetCurrentUser"},
+		{"-filename=", "GetCurrentUser"},
+		{"-field=", "GetCurrentUser"},
+		{"-all", "DownloadIssueAttachment", "SDK-1", "2", "file.txt"},
+		{"-all", "-data", "@" + filepath.Join(t.TempDir(), "missing"), "CreateIssue"},
 		{"-base-url", "http://:8080", "GetCurrentUser"},
 		{"-base-url", "https://[]", "GetCurrentUser"},
 		{"-base-url", "https://[]:443", "GetCurrentUser"},
@@ -193,6 +225,8 @@ func TestCLIReportsInvalidRequestValuesAsUsageErrors(t *testing.T) {
 		{"GetIssue", ""},
 		{"GetEntity", "user", "1"},
 		{"-file", "-", "-filename", "bad\nname", "UploadTemporaryAttachment"},
+		{"-file", "-", "-filename", "bad\x01name", "UploadTemporaryAttachment"},
+		{"-file", "-", "-filename", "bad\x7fname", "UploadTemporaryAttachment"},
 		{"-file", "-", "-filename", "file.txt", "-field", "bad\nfield", "UploadTemporaryAttachment"},
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
@@ -213,6 +247,8 @@ func TestCLIHeaderErrorsDoNotEchoValues(t *testing.T) {
 		{"managed", "Authorization: " + secret},
 		{"invalid value", "X-Note: " + secret + "\nother"},
 		{"invalid name", "bad name: " + secret},
+		{"newline before name", "\r\nX-Note: " + secret},
+		{"newline after value", "X-Note: " + secret + "\r\n"},
 		{"missing colon", secret},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -227,6 +263,19 @@ func TestCLIHeaderErrorsDoNotEchoValues(t *testing.T) {
 				t.Fatalf("header value leaked or usage error misclassified: %v; diagnostics: %s", err, diagnostics)
 			}
 		})
+	}
+}
+
+func TestCLIHeaderPreservesNonASCIIWhitespace(t *testing.T) {
+	const value = "\u00a0text\u00a0"
+	r, _ := command(func(req *http.Request) (*http.Response, error) {
+		if got := req.Header.Get("X-Note"); got != value {
+			t.Errorf("got %q, want %q", got, value)
+		}
+		return response(200, `{}`), nil
+	})
+	if err := r.run(t.Context(), []string{"-header", "X-Note: " + value, "GetCurrentUser"}); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -308,11 +357,11 @@ func TestFileUploadOverridesNameAndFieldExplicitly(t *testing.T) {
 		}
 		parts, err := req.MultipartReader()
 		if err != nil {
-			t.Fatal(err)
+			return nil, err
 		}
 		part, err := parts.NextPart()
 		if err != nil {
-			t.Fatal(err)
+			return nil, err
 		}
 		if part.FormName() != "custom" || part.FileName() != "source.txt" {
 			t.Error(part.FormName(), part.FileName())
@@ -434,7 +483,7 @@ func TestZeroJSONAndEmptyResponsesStayDistinct(t *testing.T) {
 
 func (f memoryTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-func (r closeReader) Close() error { r.close(); return nil }
+func (r closeReader) Close() error { return r.close() }
 
 func (w errorWriter) Write([]byte) (int, error) { return 0, w.err }
 
@@ -503,6 +552,11 @@ func TestCLICancelUnblocksOwnedStreams(t *testing.T) {
 				stream.Close()
 				<-done
 				t.Fatal("cancellation left CLI blocked on owned stream")
+			}
+			select {
+			case <-stream.closed:
+			case <-time.After(time.Second):
+				t.Fatal("cancellation did not close the blocked stream")
 			}
 		})
 	}

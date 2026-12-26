@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/skarm/ytr"
+	"github.com/skarm/ytr/internal/httpheader"
 )
 
 func main() {
@@ -63,7 +64,7 @@ func tokenSource(scheme ytr.AuthScheme, value string) (ytr.TokenSource, error) {
 		return nil, usage("YTR_TOKEN is required")
 	}
 
-	if strings.ContainsRune(value, ' ') || !validHeaderText(value) {
+	if strings.ContainsRune(value, ' ') || !httpheader.ValidValue(value) {
 		return nil, usage("invalid YTR_TOKEN value")
 	}
 
