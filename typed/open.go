@@ -3,90 +3,100 @@ package typed
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"errors"
 	"io"
+	"sync"
 )
 
-func decodeOpenObject(data []byte, field func(string, *json.Decoder) (bool, error)) (map[string]json.RawMessage, error) {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.UseNumber()
+type openReader struct {
+	input   bytes.Buffer
+	decoder jsontext.Decoder
+}
 
-	token, err := decoder.Token()
+//nolint:gochecknoglobals // A decoder belongs exclusively to one decode until released.
+var openReaders = sync.Pool{New: func() any { return new(openReader) }}
+
+func (r *openReader) release() {
+	// Drop all caller-owned bytes and depth-dependent scratch space.
+	*r = openReader{}
+	openReaders.Put(r)
+}
+
+// Read directly from the caller's bytes. Field decoders consume each value
+// synchronously. Only retained extension data needs its own copy.
+func decodeOpenObject(data []byte, field func(string, []byte) (bool, error)) (map[string]json.RawMessage, error) {
+	reader, _ := openReaders.Get().(*openReader)
+	defer reader.release()
+
+	reader.input = *bytes.NewBuffer(data)
+	decoder := &reader.decoder
+
+	decoder.Reset(&reader.input, json.DefaultOptionsV1())
+
+	token, err := decoder.ReadToken()
 	if err != nil {
 		return nil, err
 	}
 
-	if token == nil {
-		return nil, checkObjectEnd(decoder)
-	}
+	var extra map[string]json.RawMessage
 
-	if token != json.Delim('{') {
+	switch token.Kind() {
+	case '{':
+		extra, err = decodeObjectFields(decoder, field)
+		if err != nil {
+			return nil, err
+		}
+	case 'n':
+	default:
 		return nil, errors.New("ytr/typed: expected object")
 	}
 
-	extra, err := decodeObjectFields(decoder, field)
-	if err != nil {
-		return nil, err
-	}
-
-	if _, err := decoder.Token(); err != nil {
-		return nil, err
-	}
-
-	return extra, checkObjectEnd(decoder)
-}
-
-func checkObjectEnd(decoder *json.Decoder) error {
-	var trailing json.RawMessage
-	if err := decoder.Decode(&trailing); err != io.EOF {
-		return errors.New("ytr/typed: trailing JSON")
-	}
-
-	return nil
-}
-
-func decodeObjectFields(decoder *json.Decoder, field func(string, *json.Decoder) (bool, error)) (map[string]json.RawMessage, error) {
-	var extra map[string]json.RawMessage
-
-	for decoder.More() {
-		token, err := decoder.Token()
-		if err != nil {
-			return nil, err
-		}
-
-		key, ok := token.(string)
-		if !ok {
-			return nil, errors.New("ytr/typed: invalid object key")
-		}
-
-		handled, err := field(key, decoder)
-		if err != nil {
-			return nil, err
-		}
-
-		if handled {
-			continue
-		}
-
-		var value json.RawMessage
-		if err := decoder.Decode(&value); err != nil {
-			return nil, err
-		}
-
-		if extra == nil {
-			extra = make(map[string]json.RawMessage)
-		}
-
-		extra[key] = value
+	if _, err := decoder.ReadToken(); err != io.EOF {
+		return nil, errors.New("ytr/typed: trailing JSON")
 	}
 
 	return extra, nil
 }
 
-// Decode a field-sized temporary so the complete open DTO stays on the stack.
-// Starting with the current value preserves encoding/json's duplicate-member
-// semantics for null scalars, maps, slices and partially specified pointers.
-func decodeOpenField[T any](decoder *json.Decoder, value T) (T, error) {
-	err := decoder.Decode(&value)
+func decodeObjectFields(decoder *jsontext.Decoder, field func(string, []byte) (bool, error)) (map[string]json.RawMessage, error) {
+	var extra map[string]json.RawMessage
+
+	for {
+		token, err := decoder.ReadToken()
+		if err != nil {
+			return nil, err
+		}
+
+		if token.Kind() == '}' {
+			return extra, nil
+		}
+
+		key := token.String()
+
+		raw, err := decoder.ReadValue()
+		if err != nil {
+			return nil, err
+		}
+
+		handled, err := field(key, raw)
+		if err != nil {
+			return nil, err
+		}
+
+		if !handled {
+			if extra == nil {
+				extra = make(map[string]json.RawMessage)
+			}
+
+			extra[key] = raw.Clone()
+		}
+	}
+}
+
+// Starting with the current value preserves duplicate-member semantics
+// without making the whole DTO escape to the heap.
+func decodeOpenField[T any](raw []byte, value T) (T, error) {
+	err := json.Unmarshal(raw, &value)
 	return value, err
 }

@@ -174,11 +174,11 @@ func (v *{{.Name}}) UnmarshalJSON(data []byte) error {
 }
 func (v *{{.Name}}) UnmarshalJSON(data []byte) error {
  var next {{.Name}}
- extra, err := decodeOpenObject(data, func(key string, decoder *json.Decoder) (bool, error) {
+ extra, err := decodeOpenObject(data, func(key string, raw []byte) (bool, error) {
  var err error
  switch key {
  {{range .Fields}}case {{printf "%q" .JSON}}:
- next.{{.Name}}, err = decodeOpenField(decoder, next.{{.Name}})
+ next.{{.Name}}, err = decodeOpenField(raw, next.{{.Name}})
  {{end}}default: return false, nil
  }
  return true, err

@@ -1457,3 +1457,19 @@ func TestExtraFieldsRequireObjectBody(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenObjectOwnsDecodedFields(t *testing.T) {
+	input := []byte(`{"k\u0065y":"SDK-1","id":9007199254740993,"c\u0075stom":{ "n": 9007199254740993 }}`)
+	original := bytes.Clone(input)
+	var value typed.Issue
+	if err := value.UnmarshalJSON(input); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(original, input) {
+		t.Fatal("decoder modified input")
+	}
+	clear(input)
+	if value.Key != "SDK-1" || value.ID.Number == nil || *value.ID.Number != "9007199254740993" || string(value.AdditionalFields["custom"]) != `{ "n": 9007199254740993 }` {
+		t.Fatalf("lost decoded fields: %+v", value)
+	}
+}

@@ -3473,145 +3473,145 @@ func (v Issue) MarshalJSON() ([]byte, error) {
 }
 func (v *Issue) UnmarshalJSON(data []byte) error {
 	var next Issue
-	extra, err := decodeOpenObject(data, func(key string, decoder *json.Decoder) (bool, error) {
+	extra, err := decodeOpenObject(data, func(key string, raw []byte) (bool, error) {
 		var err error
 		switch key {
 		case "self":
-			next.Self, err = decodeOpenField(decoder, next.Self)
+			next.Self, err = decodeOpenField(raw, next.Self)
 		case "id":
-			next.ID, err = decodeOpenField(decoder, next.ID)
+			next.ID, err = decodeOpenField(raw, next.ID)
 		case "key":
-			next.Key, err = decodeOpenField(decoder, next.Key)
+			next.Key, err = decodeOpenField(raw, next.Key)
 		case "version":
-			next.Version, err = decodeOpenField(decoder, next.Version)
+			next.Version, err = decodeOpenField(raw, next.Version)
 		case "lastCommentUpdatedAt":
-			next.LastCommentUpdatedAt, err = decodeOpenField(decoder, next.LastCommentUpdatedAt)
+			next.LastCommentUpdatedAt, err = decodeOpenField(raw, next.LastCommentUpdatedAt)
 		case "summary":
-			next.Summary, err = decodeOpenField(decoder, next.Summary)
+			next.Summary, err = decodeOpenField(raw, next.Summary)
 		case "parent":
-			next.Parent, err = decodeOpenField(decoder, next.Parent)
+			next.Parent, err = decodeOpenField(raw, next.Parent)
 		case "aliases":
-			next.Aliases, err = decodeOpenField(decoder, next.Aliases)
+			next.Aliases, err = decodeOpenField(raw, next.Aliases)
 		case "updatedBy":
-			next.UpdatedBy, err = decodeOpenField(decoder, next.UpdatedBy)
+			next.UpdatedBy, err = decodeOpenField(raw, next.UpdatedBy)
 		case "description":
-			next.Description, err = decodeOpenField(decoder, next.Description)
+			next.Description, err = decodeOpenField(raw, next.Description)
 		case "sprint":
-			next.Sprint, err = decodeOpenField(decoder, next.Sprint)
+			next.Sprint, err = decodeOpenField(raw, next.Sprint)
 		case "type":
-			next.Type, err = decodeOpenField(decoder, next.Type)
+			next.Type, err = decodeOpenField(raw, next.Type)
 		case "priority":
-			next.Priority, err = decodeOpenField(decoder, next.Priority)
+			next.Priority, err = decodeOpenField(raw, next.Priority)
 		case "createdAt":
-			next.CreatedAt, err = decodeOpenField(decoder, next.CreatedAt)
+			next.CreatedAt, err = decodeOpenField(raw, next.CreatedAt)
 		case "followers":
-			next.Followers, err = decodeOpenField(decoder, next.Followers)
+			next.Followers, err = decodeOpenField(raw, next.Followers)
 		case "createdBy":
-			next.CreatedBy, err = decodeOpenField(decoder, next.CreatedBy)
+			next.CreatedBy, err = decodeOpenField(raw, next.CreatedBy)
 		case "votes":
-			next.Votes, err = decodeOpenField(decoder, next.Votes)
+			next.Votes, err = decodeOpenField(raw, next.Votes)
 		case "assignee":
-			next.Assignee, err = decodeOpenField(decoder, next.Assignee)
+			next.Assignee, err = decodeOpenField(raw, next.Assignee)
 		case "project":
-			next.Project, err = decodeOpenField(decoder, next.Project)
+			next.Project, err = decodeOpenField(raw, next.Project)
 		case "queue":
-			next.Queue, err = decodeOpenField(decoder, next.Queue)
+			next.Queue, err = decodeOpenField(raw, next.Queue)
 		case "updatedAt":
-			next.UpdatedAt, err = decodeOpenField(decoder, next.UpdatedAt)
+			next.UpdatedAt, err = decodeOpenField(raw, next.UpdatedAt)
 		case "status":
-			next.Status, err = decodeOpenField(decoder, next.Status)
+			next.Status, err = decodeOpenField(raw, next.Status)
 		case "previousStatus":
-			next.PreviousStatus, err = decodeOpenField(decoder, next.PreviousStatus)
+			next.PreviousStatus, err = decodeOpenField(raw, next.PreviousStatus)
 		case "favorite":
-			next.Favorite, err = decodeOpenField(decoder, next.Favorite)
+			next.Favorite, err = decodeOpenField(raw, next.Favorite)
 		case "tags":
-			next.Tags, err = decodeOpenField(decoder, next.Tags)
+			next.Tags, err = decodeOpenField(raw, next.Tags)
 		case "previousQueue":
-			next.PreviousQueue, err = decodeOpenField(decoder, next.PreviousQueue)
+			next.PreviousQueue, err = decodeOpenField(raw, next.PreviousQueue)
 		case "pendingReplyFrom":
-			next.PendingReplyFrom, err = decodeOpenField(decoder, next.PendingReplyFrom)
+			next.PendingReplyFrom, err = decodeOpenField(raw, next.PendingReplyFrom)
 		case "statusStartTime":
-			next.StatusStartTime, err = decodeOpenField(decoder, next.StatusStartTime)
+			next.StatusStartTime, err = decodeOpenField(raw, next.StatusStartTime)
 		case "previousStatusLastAssignee":
-			next.PreviousStatusLastAssignee, err = decodeOpenField(decoder, next.PreviousStatusLastAssignee)
+			next.PreviousStatusLastAssignee, err = decodeOpenField(raw, next.PreviousStatusLastAssignee)
 		case "checklistItems":
-			next.ChecklistItems, err = decodeOpenField(decoder, next.ChecklistItems)
+			next.ChecklistItems, err = decodeOpenField(raw, next.ChecklistItems)
 		case "deadline":
-			next.Deadline, err = decodeOpenField(decoder, next.Deadline)
+			next.Deadline, err = decodeOpenField(raw, next.Deadline)
 		case "checklistDone":
-			next.ChecklistDone, err = decodeOpenField(decoder, next.ChecklistDone)
+			next.ChecklistDone, err = decodeOpenField(raw, next.ChecklistDone)
 		case "checklistTotal":
-			next.ChecklistTotal, err = decodeOpenField(decoder, next.ChecklistTotal)
+			next.ChecklistTotal, err = decodeOpenField(raw, next.ChecklistTotal)
 		case "boards":
-			next.Boards, err = decodeOpenField(decoder, next.Boards)
+			next.Boards, err = decodeOpenField(raw, next.Boards)
 		case "originalEstimation":
-			next.OriginalEstimation, err = decodeOpenField(decoder, next.OriginalEstimation)
+			next.OriginalEstimation, err = decodeOpenField(raw, next.OriginalEstimation)
 		case "estimation":
-			next.Estimation, err = decodeOpenField(decoder, next.Estimation)
+			next.Estimation, err = decodeOpenField(raw, next.Estimation)
 		case "spent":
-			next.Spent, err = decodeOpenField(decoder, next.Spent)
+			next.Spent, err = decodeOpenField(raw, next.Spent)
 		case "resolvedAt":
-			next.ResolvedAt, err = decodeOpenField(decoder, next.ResolvedAt)
+			next.ResolvedAt, err = decodeOpenField(raw, next.ResolvedAt)
 		case "start":
-			next.Start, err = decodeOpenField(decoder, next.Start)
+			next.Start, err = decodeOpenField(raw, next.Start)
 		case "resolvedBy":
-			next.ResolvedBy, err = decodeOpenField(decoder, next.ResolvedBy)
+			next.ResolvedBy, err = decodeOpenField(raw, next.ResolvedBy)
 		case "followingMaillists":
-			next.FollowingMaillists, err = decodeOpenField(decoder, next.FollowingMaillists)
+			next.FollowingMaillists, err = decodeOpenField(raw, next.FollowingMaillists)
 		case "fixVersions":
-			next.FixVersions, err = decodeOpenField(decoder, next.FixVersions)
+			next.FixVersions, err = decodeOpenField(raw, next.FixVersions)
 		case "resolution":
-			next.Resolution, err = decodeOpenField(decoder, next.Resolution)
+			next.Resolution, err = decodeOpenField(raw, next.Resolution)
 		case "commentWithoutExternalMessageCount":
-			next.CommentWithoutExternalMessageCount, err = decodeOpenField(decoder, next.CommentWithoutExternalMessageCount)
+			next.CommentWithoutExternalMessageCount, err = decodeOpenField(raw, next.CommentWithoutExternalMessageCount)
 		case "affectedVersions":
-			next.AffectedVersions, err = decodeOpenField(decoder, next.AffectedVersions)
+			next.AffectedVersions, err = decodeOpenField(raw, next.AffectedVersions)
 		case "commentWithExternalMessageCount":
-			next.CommentWithExternalMessageCount, err = decodeOpenField(decoder, next.CommentWithExternalMessageCount)
+			next.CommentWithExternalMessageCount, err = decodeOpenField(raw, next.CommentWithExternalMessageCount)
 		case "end":
-			next.End, err = decodeOpenField(decoder, next.End)
+			next.End, err = decodeOpenField(raw, next.End)
 		case "storyPoints":
-			next.StoryPoints, err = decodeOpenField(decoder, next.StoryPoints)
+			next.StoryPoints, err = decodeOpenField(raw, next.StoryPoints)
 		case "components":
-			next.Components, err = decodeOpenField(decoder, next.Components)
+			next.Components, err = decodeOpenField(raw, next.Components)
 		case "access":
-			next.Access, err = decodeOpenField(decoder, next.Access)
+			next.Access, err = decodeOpenField(raw, next.Access)
 		case "unique":
-			next.Unique, err = decodeOpenField(decoder, next.Unique)
+			next.Unique, err = decodeOpenField(raw, next.Unique)
 		case "attachments":
-			next.Attachments, err = decodeOpenField(decoder, next.Attachments)
+			next.Attachments, err = decodeOpenField(raw, next.Attachments)
 		case "comments":
-			next.Comments, err = decodeOpenField(decoder, next.Comments)
+			next.Comments, err = decodeOpenField(raw, next.Comments)
 		case "emailCc":
-			next.EmailCc, err = decodeOpenField(decoder, next.EmailCc)
+			next.EmailCc, err = decodeOpenField(raw, next.EmailCc)
 		case "emailCreatedBy":
-			next.EmailCreatedBy, err = decodeOpenField(decoder, next.EmailCreatedBy)
+			next.EmailCreatedBy, err = decodeOpenField(raw, next.EmailCreatedBy)
 		case "emailFrom":
-			next.EmailFrom, err = decodeOpenField(decoder, next.EmailFrom)
+			next.EmailFrom, err = decodeOpenField(raw, next.EmailFrom)
 		case "emailTo":
-			next.EmailTo, err = decodeOpenField(decoder, next.EmailTo)
+			next.EmailTo, err = decodeOpenField(raw, next.EmailTo)
 		case "epic":
-			next.Epic, err = decodeOpenField(decoder, next.Epic)
+			next.Epic, err = decodeOpenField(raw, next.Epic)
 		case "lastQueue":
-			next.LastQueue, err = decodeOpenField(decoder, next.LastQueue)
+			next.LastQueue, err = decodeOpenField(raw, next.LastQueue)
 		case "linkedGoals":
-			next.LinkedGoals, err = decodeOpenField(decoder, next.LinkedGoals)
+			next.LinkedGoals, err = decodeOpenField(raw, next.LinkedGoals)
 		case "links":
-			next.Links, err = decodeOpenField(decoder, next.Links)
+			next.Links, err = decodeOpenField(raw, next.Links)
 		case "qaEngineer":
-			next.QaEngineer, err = decodeOpenField(decoder, next.QaEngineer)
+			next.QaEngineer, err = decodeOpenField(raw, next.QaEngineer)
 		case "receivedReplyFor":
-			next.ReceivedReplyFor, err = decodeOpenField(decoder, next.ReceivedReplyFor)
+			next.ReceivedReplyFor, err = decodeOpenField(raw, next.ReceivedReplyFor)
 		case "sla":
-			next.SLA, err = decodeOpenField(decoder, next.SLA)
+			next.SLA, err = decodeOpenField(raw, next.SLA)
 		case "statusType":
-			next.StatusType, err = decodeOpenField(decoder, next.StatusType)
+			next.StatusType, err = decodeOpenField(raw, next.StatusType)
 		case "transitions":
-			next.Transitions, err = decodeOpenField(decoder, next.Transitions)
+			next.Transitions, err = decodeOpenField(raw, next.Transitions)
 		case "votedBy":
-			next.VotedBy, err = decodeOpenField(decoder, next.VotedBy)
+			next.VotedBy, err = decodeOpenField(raw, next.VotedBy)
 		case "voters":
-			next.Voters, err = decodeOpenField(decoder, next.Voters)
+			next.Voters, err = decodeOpenField(raw, next.Voters)
 		default:
 			return false, nil
 		}
@@ -6829,83 +6829,83 @@ func (v UpdateIssueRequestBody) MarshalJSON() ([]byte, error) {
 }
 func (v *UpdateIssueRequestBody) UnmarshalJSON(data []byte) error {
 	var next UpdateIssueRequestBody
-	extra, err := decodeOpenObject(data, func(key string, decoder *json.Decoder) (bool, error) {
+	extra, err := decodeOpenObject(data, func(key string, raw []byte) (bool, error) {
 		var err error
 		switch key {
 		case "summary":
-			next.Summary, err = decodeOpenField(decoder, next.Summary)
+			next.Summary, err = decodeOpenField(raw, next.Summary)
 		case "parent":
-			next.Parent, err = decodeOpenField(decoder, next.Parent)
+			next.Parent, err = decodeOpenField(raw, next.Parent)
 		case "description":
-			next.Description, err = decodeOpenField(decoder, next.Description)
+			next.Description, err = decodeOpenField(raw, next.Description)
 		case "markupType":
-			next.MarkupType, err = decodeOpenField(decoder, next.MarkupType)
+			next.MarkupType, err = decodeOpenField(raw, next.MarkupType)
 		case "sprint":
-			next.Sprint, err = decodeOpenField(decoder, next.Sprint)
+			next.Sprint, err = decodeOpenField(raw, next.Sprint)
 		case "type":
-			next.Type, err = decodeOpenField(decoder, next.Type)
+			next.Type, err = decodeOpenField(raw, next.Type)
 		case "priority":
-			next.Priority, err = decodeOpenField(decoder, next.Priority)
+			next.Priority, err = decodeOpenField(raw, next.Priority)
 		case "followers":
-			next.Followers, err = decodeOpenField(decoder, next.Followers)
+			next.Followers, err = decodeOpenField(raw, next.Followers)
 		case "project":
-			next.Project, err = decodeOpenField(decoder, next.Project)
+			next.Project, err = decodeOpenField(raw, next.Project)
 		case "attachmentIds":
-			next.AttachmentIds, err = decodeOpenField(decoder, next.AttachmentIds)
+			next.AttachmentIds, err = decodeOpenField(raw, next.AttachmentIds)
 		case "descriptionAttachmentIds":
-			next.DescriptionAttachmentIds, err = decodeOpenField(decoder, next.DescriptionAttachmentIds)
+			next.DescriptionAttachmentIds, err = decodeOpenField(raw, next.DescriptionAttachmentIds)
 		case "tags":
-			next.Tags, err = decodeOpenField(decoder, next.Tags)
+			next.Tags, err = decodeOpenField(raw, next.Tags)
 		case "access":
-			next.Access, err = decodeOpenField(decoder, next.Access)
+			next.Access, err = decodeOpenField(raw, next.Access)
 		case "affectedVersions":
-			next.AffectedVersions, err = decodeOpenField(decoder, next.AffectedVersions)
+			next.AffectedVersions, err = decodeOpenField(raw, next.AffectedVersions)
 		case "assignee":
-			next.Assignee, err = decodeOpenField(decoder, next.Assignee)
+			next.Assignee, err = decodeOpenField(raw, next.Assignee)
 		case "boards":
-			next.Boards, err = decodeOpenField(decoder, next.Boards)
+			next.Boards, err = decodeOpenField(raw, next.Boards)
 		case "components":
-			next.Components, err = decodeOpenField(decoder, next.Components)
+			next.Components, err = decodeOpenField(raw, next.Components)
 		case "createdBy":
-			next.CreatedBy, err = decodeOpenField(decoder, next.CreatedBy)
+			next.CreatedBy, err = decodeOpenField(raw, next.CreatedBy)
 		case "deadline":
-			next.Deadline, err = decodeOpenField(decoder, next.Deadline)
+			next.Deadline, err = decodeOpenField(raw, next.Deadline)
 		case "emailCc":
-			next.EmailCc, err = decodeOpenField(decoder, next.EmailCc)
+			next.EmailCc, err = decodeOpenField(raw, next.EmailCc)
 		case "emailCreatedBy":
-			next.EmailCreatedBy, err = decodeOpenField(decoder, next.EmailCreatedBy)
+			next.EmailCreatedBy, err = decodeOpenField(raw, next.EmailCreatedBy)
 		case "emailFrom":
-			next.EmailFrom, err = decodeOpenField(decoder, next.EmailFrom)
+			next.EmailFrom, err = decodeOpenField(raw, next.EmailFrom)
 		case "emailTo":
-			next.EmailTo, err = decodeOpenField(decoder, next.EmailTo)
+			next.EmailTo, err = decodeOpenField(raw, next.EmailTo)
 		case "end":
-			next.End, err = decodeOpenField(decoder, next.End)
+			next.End, err = decodeOpenField(raw, next.End)
 		case "epic":
-			next.Epic, err = decodeOpenField(decoder, next.Epic)
+			next.Epic, err = decodeOpenField(raw, next.Epic)
 		case "estimation":
-			next.Estimation, err = decodeOpenField(decoder, next.Estimation)
+			next.Estimation, err = decodeOpenField(raw, next.Estimation)
 		case "fixVersions":
-			next.FixVersions, err = decodeOpenField(decoder, next.FixVersions)
+			next.FixVersions, err = decodeOpenField(raw, next.FixVersions)
 		case "linkedGoals":
-			next.LinkedGoals, err = decodeOpenField(decoder, next.LinkedGoals)
+			next.LinkedGoals, err = decodeOpenField(raw, next.LinkedGoals)
 		case "links":
-			next.Links, err = decodeOpenField(decoder, next.Links)
+			next.Links, err = decodeOpenField(raw, next.Links)
 		case "originalEstimation":
-			next.OriginalEstimation, err = decodeOpenField(decoder, next.OriginalEstimation)
+			next.OriginalEstimation, err = decodeOpenField(raw, next.OriginalEstimation)
 		case "pendingReplyFrom":
-			next.PendingReplyFrom, err = decodeOpenField(decoder, next.PendingReplyFrom)
+			next.PendingReplyFrom, err = decodeOpenField(raw, next.PendingReplyFrom)
 		case "possibleSpam":
-			next.PossibleSpam, err = decodeOpenField(decoder, next.PossibleSpam)
+			next.PossibleSpam, err = decodeOpenField(raw, next.PossibleSpam)
 		case "qaEngineer":
-			next.QaEngineer, err = decodeOpenField(decoder, next.QaEngineer)
+			next.QaEngineer, err = decodeOpenField(raw, next.QaEngineer)
 		case "receivedReplyFor":
-			next.ReceivedReplyFor, err = decodeOpenField(decoder, next.ReceivedReplyFor)
+			next.ReceivedReplyFor, err = decodeOpenField(raw, next.ReceivedReplyFor)
 		case "start":
-			next.Start, err = decodeOpenField(decoder, next.Start)
+			next.Start, err = decodeOpenField(raw, next.Start)
 		case "storyPoints":
-			next.StoryPoints, err = decodeOpenField(decoder, next.StoryPoints)
+			next.StoryPoints, err = decodeOpenField(raw, next.StoryPoints)
 		case "unique":
-			next.Unique, err = decodeOpenField(decoder, next.Unique)
+			next.Unique, err = decodeOpenField(raw, next.Unique)
 		default:
 			return false, nil
 		}
