@@ -82,8 +82,9 @@ func decodeJSONReader(reader io.Reader, out any) error {
 		return err
 	}
 
-	var trailing any
-	if err := decoder.Decode(&trailing); err != io.EOF {
+	// A single token proves that trailing data exists. Avoid building a
+	// second object graph just to reject it.
+	if _, err := decoder.Token(); err != io.EOF {
 		return ErrInvalidResponse
 	}
 

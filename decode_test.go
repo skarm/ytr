@@ -284,3 +284,16 @@ func (v *ownedDynamicJSON) UnmarshalJSON(data []byte) error {
 	}
 	return decoder.Decode(&v.Value)
 }
+
+// A second JSON value must be rejected even when it contains a large array.
+func BenchmarkRejectTrailingJSON(b *testing.B) {
+	response := &ytr.Response{Body: append([]byte("null ["), bytes.Repeat([]byte("0,"), 32768)...)}
+	response.Body[len(response.Body)-1] = ']'
+	var out any
+	b.ReportAllocs()
+	for b.Loop() {
+		if err := response.Decode(&out); !errors.Is(err, ytr.ErrInvalidResponse) {
+			b.Fatal(err)
+		}
+	}
+}

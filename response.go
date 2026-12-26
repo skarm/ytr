@@ -80,7 +80,7 @@ func (e *APIError) Unwrap() error { return e.Cause }
 // automatically retried. now is explicit to make scheduling deterministic.
 func (e *APIError) RetryAfter(now time.Time) (time.Duration, bool) {
 	raw := e.Header.Get("Retry-After")
-	if seconds, err := strconv.ParseUint(raw, 10, 32); err == nil {
+	if seconds, err := strconv.ParseUint(raw, 10, 64); err == nil && seconds <= uint64((1<<63-1)/time.Second) {
 		return time.Duration(seconds) * time.Second, true
 	}
 

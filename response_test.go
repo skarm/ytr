@@ -26,7 +26,18 @@ func TestDecodeAndRetryAfter(t *testing.T) {
 		header   string
 		duration time.Duration
 		valid    bool
-	}{{"5", 5 * time.Second, true}, {now.Add(time.Minute).Format(http.TimeFormat), time.Minute, true}, {now.Add(-time.Minute).Format(http.TimeFormat), 0, true}, {"-1", 0, false}, {"", 0, false}, {"garbage", 0, false}} {
+	}{
+		{"5", 5 * time.Second, true},
+		{"4294967296", 4294967296 * time.Second, true},
+		{"9223372036", 9223372036 * time.Second, true},
+		{"9223372037", 0, false},
+		{"18446744073709551616", 0, false},
+		{now.Add(time.Minute).Format(http.TimeFormat), time.Minute, true},
+		{now.Add(-time.Minute).Format(http.TimeFormat), 0, true},
+		{"-1", 0, false},
+		{"", 0, false},
+		{"garbage", 0, false},
+	} {
 		e := &ytr.APIError{Header: http.Header{"Retry-After": {tc.header}}}
 		d, ok := e.RetryAfter(now)
 		if d != tc.duration || ok != tc.valid {
