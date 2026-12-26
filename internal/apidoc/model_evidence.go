@@ -89,7 +89,7 @@ func ModelTargets(models Models) []ModelTarget {
 
 // CheckModelEvidence compares source table wire kinds with independently declared models.
 func CheckModelEvidence(documents Documents, models Models) []EvidenceProblem {
-	return checkModelEvidence(documents, models, ModelTargets(models))
+	return checkModelEvidence(documents, models, indexTargets(ModelTargets(models)))
 }
 
 func (r *modelTargetResolver) add(target ModelTarget, operation string) {
@@ -230,7 +230,13 @@ func sourcePath(source string) string {
 	return source
 }
 
-func checkModelEvidence(documents Documents, models Models, targets []ModelTarget) []EvidenceProblem {
+// Keep target order stable for both evidence diagnostics and review reports.
+type targetIndex struct {
+	all     []ModelTarget
+	byField map[[2]string][]int
+}
+
+func indexTargets(targets []ModelTarget) targetIndex {
 	byField := make(map[[2]string][]int)
 
 	for index, target := range targets {
@@ -238,6 +244,10 @@ func checkModelEvidence(documents Documents, models Models, targets []ModelTarge
 		byField[key] = append(byField[key], index)
 	}
 
+	return targetIndex{all: targets, byField: byField}
+}
+
+func checkModelEvidence(documents Documents, models Models, targets targetIndex) []EvidenceProblem {
 	types := map[string]ModelType{}
 	for _, model := range models.Types {
 		types[model.Name] = model
@@ -254,8 +264,8 @@ func checkModelEvidence(documents Documents, models Models, targets []ModelTarge
 				continue
 			}
 
-			for _, index := range byField[[2]string{document.Path, field.Name}] {
-				target := targets[index]
+			for _, index := range targets.byField[[2]string{document.Path, field.Name}] {
+				target := targets.all[index]
 				if !targetMatchesField(target, document.Path, field) {
 					continue
 				}

@@ -4,6 +4,8 @@ package apidoc
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"go/token"
@@ -85,15 +87,19 @@ func ReadJSON(path string, out any) error {
 		return err
 	}
 
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
+	// Parse the inventory in place without buffering a second file-sized copy.
+	decoder := jsontext.NewDecoder(bytes.NewBuffer(data), json.DefaultOptionsV1())
 
-	if err := decoder.Decode(out); err != nil {
+	raw, err := decoder.ReadValue()
+	if err != nil {
 		return err
 	}
 
-	var trailing any
-	if decoder.Decode(&trailing) != io.EOF {
+	if err := jsonv2.Unmarshal(raw, out, json.DefaultOptionsV1(), jsonv2.RejectUnknownMembers(true)); err != nil {
+		return err
+	}
+
+	if _, err := decoder.ReadToken(); err != io.EOF {
 		return errors.New("trailing content in JSON inventory")
 	}
 

@@ -165,7 +165,7 @@ func CompareDocuments(before, after Documents, models Models) Review {
 		return review
 	}
 
-	targets := ModelTargets(models)
+	targets := indexTargets(ModelTargets(models))
 	for i, change := range review.Changes {
 		review.Changes[i] = decorateChange(change, targets, models)
 	}
@@ -403,19 +403,31 @@ func indexDocumentFields(fields []DocumentField) map[documentFieldKey]int {
 	return result
 }
 
-func decorateChange(change DocumentationChange, targets []ModelTarget, models Models) DocumentationChange {
+func decorateChange(change DocumentationChange, targets targetIndex, models Models) DocumentationChange {
 	field := change.After
 	if field == nil {
 		field = change.Before
 	}
 
-	for _, target := range targets {
-		if target.Source == change.Source && (field == nil || targetMatchesField(target, change.Source, *field)) {
-			change.Targets = append(change.Targets, target)
-			for _, name := range target.Operations {
-				if !slices.Contains(change.Operations, name) {
-					change.Operations = append(change.Operations, name)
-				}
+	if field == nil {
+		for i := range targets.all {
+			if targets.all[i].Source == change.Source {
+				change.Targets = append(change.Targets, targets.all[i])
+			}
+		}
+	} else {
+		for _, i := range targets.byField[[2]string{change.Source, field.Name}] {
+			target := targets.all[i]
+			if targetMatchesField(target, change.Source, *field) {
+				change.Targets = append(change.Targets, target)
+			}
+		}
+	}
+
+	for _, target := range change.Targets {
+		for _, name := range target.Operations {
+			if !slices.Contains(change.Operations, name) {
+				change.Operations = append(change.Operations, name)
 			}
 		}
 	}

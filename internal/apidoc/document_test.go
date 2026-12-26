@@ -299,6 +299,26 @@ func BenchmarkDocumentationContracts(b *testing.B) {
 	if err := apidoc.ReadJSON("../../api/documentation.json", &docs); err != nil {
 		b.Fatal(err)
 	}
+	b.Run("MultiPageReview", func(b *testing.B) {
+		candidate := docs
+		candidate.Pages = slices.Clone(docs.Pages)
+		changed := 0
+		for i, page := range docs.Pages {
+			candidate.Pages[i].Fields = slices.Clone(page.Fields)
+			for j := range min(5, len(page.Fields)) {
+				candidate.Pages[i].Fields[j].Digest = "benchmark-row"
+				changed++
+			}
+		}
+		b.ReportAllocs()
+		var review apidoc.Review
+		for b.Loop() {
+			review = apidoc.CompareDocuments(docs, candidate, models)
+		}
+		if changed == 0 || len(review.Changes) != changed {
+			b.Fatalf("got %d changes, want %d", len(review.Changes), changed)
+		}
+	})
 	b.Run("ModelTargets", func(b *testing.B) {
 		b.ReportAllocs()
 		var targets []apidoc.ModelTarget
@@ -874,6 +894,18 @@ func TestServiceBannersDoNotMoveDocumentFields(t *testing.T) {
 	after, err := apidoc.ExtractDocument("api/item.md", []byte(banner+table))
 	if err != nil || len(after.Fields) != 2 || after.Fields[0].Section != before.Fields[0].Section || after.Fields[0].Digest != before.Fields[0].Digest {
 		t.Fatalf("service banner changed field identity: %v, %v", after.Fields, err)
+	}
+}
+
+func TestReadJSONStrictInventory(t *testing.T) {
+	name := filepath.Join(t.TempDir(), "inventory.json")
+	for _, data := range []string{`{"unknown":1}`, `{} null`, `{} !`, `{`, ``} {
+		if err := os.WriteFile(name, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := apidoc.ReadJSON(name, &apidoc.Documents{}); err == nil {
+			t.Fatalf("accepted %q", data)
+		}
 	}
 }
 
