@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -20,11 +19,14 @@ func (r runner) writeJSON(response *ytr.Response) error {
 	}
 
 	var compact bytes.Buffer
+	compact.Grow(len(response.Body) + 1)
+
 	if err := json.Compact(&compact, response.Body); err != nil {
 		return err
 	}
 
-	_, err := fmt.Fprintln(r.stdout, compact.String())
+	compact.WriteByte('\n')
+	_, err := compact.WriteTo(r.stdout)
 
 	return err
 }
