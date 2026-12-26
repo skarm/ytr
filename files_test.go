@@ -254,7 +254,13 @@ func TestUploadIntoStreamsInputAndClosesOnlyResponse(t *testing.T) {
 func TestMultipartValidationPreventsHTTP(t *testing.T) {
 	calls := 0
 	c := client(t, func(*http.Request) (*http.Response, error) { calls++; return reply(200, `{}`), nil })
-	for _, file := range []ytr.File{{Reader: strings.NewReader("")}, {Name: "x"}, {Name: "x\n", Reader: strings.NewReader("")}} {
+	for _, file := range []ytr.File{
+		{Reader: strings.NewReader("")},
+		{Name: "x"},
+		{Name: "x\n", Reader: strings.NewReader("")},
+		{Name: "x\x1b", Reader: strings.NewReader("")},
+		{Name: "\x7f", Reader: strings.NewReader("")},
+	} {
 		if _, err := c.UploadTemporaryAttachment(context.Background(), file); err == nil {
 			t.Fatal(file.Name)
 		}

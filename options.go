@@ -2,10 +2,10 @@ package ytr
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"net/url"
-	"strings"
+
+	"github.com/skarm/ytr/internal/httpheader"
 )
 
 // CallOption configures one call without changing shared client state.
@@ -42,33 +42,14 @@ func WithQuery(values url.Values) CallOption {
 // Authentication, organization and framing headers are owned by the client.
 func Header(name, value string) CallOption {
 	return func(o *callOptions) error {
-		if !validHeaderName(name) || !validHeaderValue(value) {
-			return errors.New("ytr: invalid request header")
-		}
-
-		switch strings.ToLower(name) {
-		case "authorization", "x-org-id", "x-cloud-org-id", "host", "content-type", "content-length", "transfer-encoding":
-			return fmt.Errorf("ytr: header %s is managed by the client", name)
+		if err := httpheader.Validate(name, value); err != nil {
+			return err
 		}
 
 		o.headers.Set(name, value)
 
 		return nil
 	}
-}
-
-func validHeaderName(name string) bool {
-	if name == "" {
-		return false
-	}
-
-	for _, ch := range name {
-		if !strings.ContainsRune("!#$%&'*+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", ch) {
-			return false
-		}
-	}
-
-	return true
 }
 
 func optionsFor(options []CallOption) (callOptions, error) {

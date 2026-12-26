@@ -8,7 +8,8 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
-	"strings"
+
+	"github.com/skarm/ytr/internal/httpheader"
 )
 
 // File describes one multipart file. The caller owns Reader and any Close it
@@ -141,7 +142,7 @@ func (c *Client) download(ctx context.Context, operation Operation, args []strin
 }
 
 func multipartBody(file File) (io.Reader, string, error) {
-	if file.Reader == nil || file.Name == "" || strings.ContainsAny(file.Name, "\r\n\x00") {
+	if file.Reader == nil || !httpheader.ValidFilename(file.Name) {
 		return nil, "", errors.New("ytr: file name and reader are required")
 	}
 
@@ -150,7 +151,7 @@ func multipartBody(file File) (io.Reader, string, error) {
 		field = "file"
 	}
 
-	if !validHeaderValue(field) {
+	if !httpheader.ValidValue(field) {
 		return nil, "", errors.New("ytr: invalid multipart field name")
 	}
 

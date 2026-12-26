@@ -34,6 +34,10 @@ func TestConfigurationValidation(t *testing.T) {
 		"base credentials":     func(c *ytr.Config) { c.BaseURL = "https://user:pass@example.com" },
 		"base query":           func(c *ytr.Config) { c.BaseURL = "https://example.com?q=x" },
 		"base fragment":        func(c *ytr.Config) { c.BaseURL = "https://example.com#fragment" },
+		"base escaped slash":   func(c *ytr.Config) { c.BaseURL = "https://fixture.test/%2F" },
+		"base repeated slash":  func(c *ytr.Config) { c.BaseURL = "https://fixture.test//" },
+		"base empty fragment":  func(c *ytr.Config) { c.BaseURL = "https://fixture.test#" },
+		"base invalid port":    func(c *ytr.Config) { c.BaseURL = "https://fixture.test:65536" },
 		"base prefix":          func(c *ytr.Config) { c.BaseURL = "https://example.com/prefix" },
 		"language":             func(c *ytr.Config) { c.Language = "en\n" },
 		"negative limit":       func(c *ytr.Config) { c.MaxResponseBytes = -1 },
@@ -80,6 +84,7 @@ func TestTokenValidationAndProviderErrors(t *testing.T) {
 		source ytr.TokenSource
 		cause  error
 	}{
+		{ytr.TokenSourceFunc(nil), nil},
 		{ytr.OAuthToken(""), nil},
 		{ytr.IAMToken("a b"), nil},
 		{ytr.OAuthToken("x\x00"), nil},

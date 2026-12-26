@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"strings"
+
+	"github.com/skarm/ytr/internal/httpheader"
 )
 
 const (
@@ -52,12 +54,18 @@ func OAuthToken(value string) TokenSource { return staticToken{Token{OAuth, valu
 func IAMToken(value string) TokenSource { return staticToken{Token{Bearer, value}} }
 
 // Token calls f with the request context.
-func (f TokenSourceFunc) Token(ctx context.Context) (Token, error) { return f(ctx) }
+func (f TokenSourceFunc) Token(ctx context.Context) (Token, error) {
+	if f == nil {
+		return Token{}, errors.New("ytr: nil token source function")
+	}
+
+	return f(ctx)
+}
 
 func (s staticToken) Token(context.Context) (Token, error) { return s.value, nil }
 
 func (o Organization) header() (string, error) {
-	if !validHeaderValue(o.ID) || strings.TrimSpace(o.ID) == "" {
+	if !httpheader.ValidValue(o.ID) || strings.TrimSpace(o.ID) == "" {
 		return "", errors.New("ytr: invalid organization ID")
 	}
 
@@ -76,19 +84,9 @@ func authorization(token Token) (string, error) {
 		return "", errors.New("ytr: unsupported token scheme")
 	}
 
-	if token.Value == "" || strings.ContainsAny(token.Value, " \t\r\n") || !validHeaderValue(token.Value) {
+	if token.Value == "" || strings.ContainsAny(token.Value, " \t\r\n") || !httpheader.ValidValue(token.Value) {
 		return "", errors.New("ytr: invalid access token")
 	}
 
 	return string(token.Scheme) + " " + token.Value, nil
-}
-
-func validHeaderValue(s string) bool {
-	for _, v := range []byte(s) {
-		if v < 32 || v == 127 {
-			return false
-		}
-	}
-
-	return true
 }

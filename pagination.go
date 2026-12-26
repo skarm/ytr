@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/skarm/ytr/internal/httpheader"
 )
 
 type linkState struct{ angle, quoted, escaped bool }
@@ -59,8 +61,8 @@ func (c *Client) Paginate(ctx context.Context, name OperationName, args []string
 		return err
 	}
 
-	if err = validatePagination(operation, visit); err != nil {
-		return err
+	if visit == nil || !operation.SupportsPagination() {
+		return fmt.Errorf("%w: pagination needs a read-only JSON operation and visitor", ErrOperationKind)
 	}
 
 	if operation.Request == "none" && body != nil {
@@ -203,7 +205,7 @@ func parseNextLink(link string) (string, error) {
 	link = strings.Trim(link, " \t")
 
 	end := strings.IndexByte(link, '>')
-	if !strings.HasPrefix(link, "<") || end < 2 {
+	if !strings.HasPrefix(link, "<") || end < 2 || strings.ContainsAny(link[1:end], " \t\r\n<\"\\") {
 		return "", errors.New("ytr: malformed Link header")
 	}
 
@@ -212,11 +214,11 @@ func parseNextLink(link string) (string, error) {
 		return "", fmt.Errorf("ytr: malformed Link parameters: %w", err)
 	}
 
-	if _, anchored := params["anchor"]; anchored {
+	if params.anchored {
 		return "", nil
 	}
 
-	for relation := range strings.SplitSeq(params["rel"], " ") {
+	for relation := range strings.SplitSeq(params.relation, " ") {
 		if strings.EqualFold(relation, "next") {
 			return link[1:end], nil
 		}
@@ -225,19 +227,28 @@ func parseNextLink(link string) (string, error) {
 	return "", nil
 }
 
-func parseLinkParameters(raw string) (map[string]string, error) {
+type linkParameters struct {
+	relation string
+	anchored bool
+}
+
+func parseLinkParameters(raw string) (linkParameters, error) {
 	parameters, err := splitLinkParameters(raw)
 	if err != nil {
-		return nil, err
+		return linkParameters{}, err
 	}
 
-	values := make(map[string]string, len(parameters))
+	var (
+		values      linkParameters
+		hasRelation bool
+	)
+
 	for _, parameter := range parameters {
 		name, rawValue, hasValue := strings.Cut(parameter, "=")
 
 		name = strings.ToLower(strings.Trim(name, " \t"))
-		if !validHeaderName(name) {
-			return nil, errors.New("invalid Link parameter name")
+		if !httpheader.ValidToken(name) {
+			return linkParameters{}, errors.New("invalid Link parameter name")
 		}
 
 		value := ""
@@ -247,12 +258,19 @@ func parseLinkParameters(raw string) (map[string]string, error) {
 
 			value, err = parseLinkParameterValue(rawValue)
 			if err != nil {
-				return nil, err
+				return linkParameters{}, err
 			}
 		}
 
-		if _, exists := values[name]; !exists {
-			values[name] = value
+		// Validate every parameter, but retain only the first rel and
+		// the presence of anchor (including a bare anchor).
+		switch name {
+		case "anchor":
+			values.anchored = true
+		case "rel":
+			if !hasRelation {
+				values.relation, hasRelation = value, true
+			}
 		}
 	}
 
@@ -268,7 +286,7 @@ func parseLinkParameterValue(raw string) (string, error) {
 	}
 
 	if raw[0] != '"' {
-		if !validHeaderName(raw) {
+		if !httpheader.ValidToken(raw) {
 			return "", errors.New("invalid Link parameter token")
 		}
 
@@ -364,20 +382,14 @@ func splitLinks(header string) ([]string, error) {
 	return append(result, header[start:]), nil
 }
 
-func validatePagination(op Operation, visit func(*Response) error) error {
-	if visit == nil || op.Response != "json" {
-		return fmt.Errorf("%w: pagination needs a JSON operation and visitor", ErrOperationKind)
+// SupportsPagination reports whether Client.Paginate accepts this operation.
+// It does not guarantee that the server will return pagination headers.
+func (o Operation) SupportsPagination() bool {
+	if o.Response != "json" || o.Request == "multipart" {
+		return false
 	}
 
-	if op.Method == "GET" {
-		return nil
-	}
-
-	if op.Method == "POST" && (strings.HasSuffix(op.Path, "/_search") || strings.HasSuffix(op.Path, "/_list")) {
-		return nil
-	}
-
-	return fmt.Errorf("%w: pagination is limited to read operations", ErrOperationKind)
+	return o.Method == "GET" || o.Method == "POST" && (strings.HasSuffix(o.Path, "/_search") || strings.HasSuffix(o.Path, "/_list"))
 }
 
 func paginationVisitorError(err error) error {

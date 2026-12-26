@@ -149,7 +149,10 @@ func TestNextLinkParsing(t *testing.T) {
 		{`</v3/queues?page=3>; rel=next; anchor="/v3/users"`, "", false},
 		{`</v3/queues?page=3>; rel=next; anchor="/v3/users", </v3/queues?page=4>; rel=next`, "/v3/queues?page=4", false},
 		{`</v3/queues>; rel=prev`, "", false},
-		{`broken`, "", true},
+		{"broken", "", true},
+		{"</v3/queues?q=\"x\">; rel=next", "", true},
+		{"</v3/queues?q=a b>; rel=next", "", true},
+		{"<<a>; rel=next", "", true},
 		{`</v3/queues>; rel="next`, "", true},
 		{`</a>; rel=next, </b>; rel=next`, "", true},
 	} {

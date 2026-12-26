@@ -7,8 +7,11 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/skarm/ytr/internal/httpheader"
 )
 
 // DefaultBaseURL is the Tracker API origin used when Config.BaseURL is empty.
@@ -63,7 +66,7 @@ func New(config Config) (*Client, error) {
 		return nil, err
 	}
 
-	if !validHeaderValue(config.Language) {
+	if !httpheader.ValidValue(config.Language) {
 		return nil, errors.New("ytr: invalid language header")
 	}
 
@@ -160,8 +163,14 @@ func parseBaseURL(raw string) (*url.URL, error) {
 		return nil, errors.New("ytr: base URL must use HTTP or HTTPS")
 	}
 
-	if !isOrigin(u) {
+	if strings.Contains(raw, "#") || !isOrigin(u) {
 		return nil, errors.New("ytr: base URL must be an origin without credentials, query or fragment")
+	}
+
+	if port := u.Port(); port != "" {
+		if _, err := strconv.ParseUint(port, 10, 16); err != nil {
+			return nil, errors.New("ytr: invalid base URL port")
+		}
 	}
 
 	u.Path = ""
@@ -171,7 +180,7 @@ func parseBaseURL(raw string) (*url.URL, error) {
 }
 
 func isOrigin(u *url.URL) bool {
-	return u.Hostname() != "" && u.User == nil && u.RawQuery == "" && !u.ForceQuery && u.Fragment == "" && strings.Trim(u.Path, "/") == ""
+	return u.Hostname() != "" && u.User == nil && u.RawQuery == "" && !u.ForceQuery && u.Fragment == "" && (u.Path == "" || u.EscapedPath() == "/")
 }
 
 func resolveResponseLimit(limit int64) (int64, error) {
