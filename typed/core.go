@@ -62,24 +62,25 @@ func call[T any](ctx context.Context, raw *ytr.Client, operation ytr.OperationNa
 	value := new(Result[T])
 
 	meta, err := raw.CallInto(ctx, operation, args, body, &value.Data, options...)
-	if allowEmpty && err == io.EOF { //nolint:errorlint // Only an empty successful body is EOF; wrapped read failures must remain errors.
-		err = nil
-	}
 
-	return result(value, meta, err)
+	return result(value, meta, err, allowEmpty)
 }
 
-func upload[T any](ctx context.Context, raw *ytr.Client, operation ytr.OperationName, args []string, file ytr.File, options ...ytr.CallOption) (*Result[T], error) {
+func upload[T any](ctx context.Context, raw *ytr.Client, operation ytr.OperationName, args []string, file ytr.File, allowEmpty bool, options ...ytr.CallOption) (*Result[T], error) {
 	value := new(Result[T])
 
 	meta, err := raw.UploadInto(ctx, operation, args, file, &value.Data, options...)
 
-	return result(value, meta, err)
+	return result(value, meta, err, allowEmpty)
 }
 
-func result[T any](value *Result[T], meta *ytr.ResponseMetadata, err error) (*Result[T], error) {
+func result[T any](value *Result[T], meta *ytr.ResponseMetadata, err error, allowEmpty bool) (*Result[T], error) {
 	if meta == nil {
 		return nil, err
+	}
+
+	if allowEmpty && err == io.EOF { //nolint:errorlint // Only an empty successful body is EOF; wrapped read failures must remain errors.
+		err = nil
 	}
 
 	if err != nil {

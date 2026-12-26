@@ -204,13 +204,13 @@ import (
 func (c *Client) {{.Name}}(ctx context.Context, request {{.Request}}, options ...ytr.CallOption) ({{if .Stream}}*ytr.Download{{else}}*Result[{{.Response}}]{{end}}, error) {
  {{if .Queries}}query := make(url.Values)
  {{range .Queries}}{{if .Optional}}if request.{{.Field}} != nil { query.Add({{printf "%q" .Key}}, {{printf "%q" .Prefix}}+{{queryValue .}}) }
- {{else if .CSV}}if request.{{.Field}} != nil { query.Add({{printf "%q" .Key}}, {{queryValue .}}) }
+ {{else if .CSV}}if request.{{.Field}} != nil { query.Add({{printf "%q" .Key}}, {{if .Prefix}}{{printf "%q" .Prefix}}+{{end}}{{queryValue .}}) }
  {{else}}query.Add({{printf "%q" .Key}}, {{printf "%q" .Prefix}}+{{queryValue .}})
  {{end}}{{end}}
  options = append([]ytr.CallOption{ytr.WithQuery(query)}, options...)
  {{end}}{{range .Headers}}if request.{{.Field}} != nil { options = append([]ytr.CallOption{ytr.Header({{printf "%q" .Key}}, *request.{{.Field}})}, options...) }
  {{end}}{{if .Stream}}return c.raw.Download(ctx, ytr.Op{{.Name}}, []string{ {{range .Paths}}{{pathValue .}},{{end}} }, options...)
- {{else if eq .Encoding "multipart"}}return upload[{{.Response}}](ctx, c.raw, ytr.Op{{.Name}}, []string{ {{range .Paths}}{{pathValue .}},{{end}} }, request.File, options...)
+ {{else if eq .Encoding "multipart"}}return upload[{{.Response}}](ctx, c.raw, ytr.Op{{.Name}}, []string{ {{range .Paths}}{{pathValue .}},{{end}} }, request.File, {{.AllowEmpty}}, options...)
  {{else}}return call[{{.Response}}](ctx, c.raw, ytr.Op{{.Name}}, []string{ {{range .Paths}}{{pathValue .}},{{end}} }, {{if .Body}}{{if .Extras}}withExtraFields(request.Body, request.ExtraFields){{else}}request.Body{{end}}{{else}}nil{{end}}, {{.AllowEmpty}}, options...)
  {{end}}}
 {{end}}

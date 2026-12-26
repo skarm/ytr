@@ -107,9 +107,9 @@ func compiledFixtureModels() apidoc.Models {
 		{Name: "Deleted", Kind: "struct", Fields: []apidoc.ModelField{{Name: "Type", JSON: "type", Type: "string"}, {Name: "Count", JSON: "count", Type: "int64"}}},
 	}}
 	models.Operations = []apidoc.ModelOperation{
-		{Name: "GetEntity", Request: "GetEntityRequest", Response: "Payload", Encoding: "none", Source: "api/entities/get-entity.md", Paths: []apidoc.ModelPath{{Name: "EntityType", Type: "ytr.EntityType"}, {Name: "EntityID", Type: "string"}}, Queries: []apidoc.ModelQuery{{Field: "Force", Key: "force", Type: "bool", Optional: true}, {Field: "Count", Key: "count", Type: "int64"}, {Field: "Fields", Key: "fields", Type: "[]string", CSV: true}, {Field: "From", Key: "createdAt", Type: "string", Optional: true, Prefix: "from:"}, {Field: "To", Key: "createdAt", Type: "string", Optional: true, Prefix: "to:"}}, Headers: []apidoc.ModelHeader{{Field: "Version", Key: "If-Match"}}},
+		{Name: "GetEntity", Request: "GetEntityRequest", Response: "Payload", Encoding: "none", Source: "api/entities/get-entity.md", Paths: []apidoc.ModelPath{{Name: "EntityType", Type: "ytr.EntityType"}, {Name: "EntityID", Type: "string"}}, Queries: []apidoc.ModelQuery{{Field: "Force", Key: "force", Type: "bool", Optional: true}, {Field: "Count", Key: "count", Type: "int64"}, {Field: "Fields", Key: "fields", Type: "[]string", CSV: true, Prefix: "include:"}, {Field: "From", Key: "createdAt", Type: "string", Optional: true, Prefix: "from:"}, {Field: "To", Key: "createdAt", Type: "string", Optional: true, Prefix: "to:"}}, Headers: []apidoc.ModelHeader{{Field: "Version", Key: "If-Match"}}},
 		{Name: "CreateIssue", Request: "CreateIssueRequest", Response: "Payload", Encoding: "json", Body: "Payload", Extras: true, Source: "api/issues/create-issue.md"},
-		{Name: "UploadTemporaryAttachment", Request: "UploadTemporaryAttachmentRequest", Response: "Payload", Encoding: "multipart", Source: "api/issues/temp-attachment.md"},
+		{Name: "UploadTemporaryAttachment", Request: "UploadTemporaryAttachmentRequest", Response: "Payload", Encoding: "multipart", AllowEmpty: true, Source: "api/issues/temp-attachment.md"},
 		{Name: "DownloadIssueAttachment", Request: "DownloadIssueAttachmentRequest", Stream: true, Encoding: "none", Source: "api/issues/get-attachment.md", Paths: []apidoc.ModelPath{{Name: "IssueID", Type: "string"}, {Name: "FileID", Type: "string"}, {Name: "Filename", Type: "string"}}},
 	}
 	for _, name := range []string{"Reference", "IDInput", "StringOrNumber"} {
@@ -129,12 +129,13 @@ func TestGeneratedWire(t *testing.T){
   calls++
   switch calls {
   case 1:
-   if r.URL.EscapedPath()!="/v3/entities/goal/A%2FB"||r.URL.Query().Get("force")!="false"||r.URL.Query().Get("count")!="0"||r.URL.Query().Get("fields")!="key,summary"||r.Header.Get("If-Match")!="7"{t.Error("query/header/path changed",r.URL,r.Header)}
+   if r.URL.EscapedPath()!="/v3/entities/goal/A%2FB"||r.URL.Query().Get("force")!="false"||r.URL.Query().Get("count")!="0"||r.URL.Query().Get("fields")!="include:key,summary"||r.Header.Get("If-Match")!="7"{t.Error("query/header/path changed",r.URL,r.Header)}
    if !reflect.DeepEqual(r.URL.Query()["createdAt"],[]string{"from:1","to:2"}){t.Error("repeated query lost",r.URL.Query())}
   case 2:
    data,_:=io.ReadAll(r.Body);r.Body.Close();var fields map[string]json.RawMessage;if json.Unmarshal(data,&fields)!=nil||string(fields["flag"])!="false"||string(fields["choice"])!="9007199254740993"||string(fields["extra"])!="null"||string(fields["event"])!="{\"type\":\"created\",\"label\":\"x\"}"{t.Error("request JSON changed",string(data))}
   case 3:
    reader,err:=r.MultipartReader();if err!=nil{t.Fatal(err)};part,err:=reader.NextPart();if err!=nil{t.Fatal(err)};data,_:=io.ReadAll(part);r.Body.Close();if part.FileName()!="x.bin"||string(data)!="payload"{t.Error("multipart changed")}
+   return &http.Response{StatusCode:204,Header:make(http.Header),Body:http.NoBody},nil
   }
   return &http.Response{StatusCode:200,Header:make(http.Header),Body:io.NopCloser(strings.NewReader("{\"flag\":false,\"choice\":9007199254740993,\"custom\":0}"))},nil
  })}});if err!=nil{t.Fatal(err)}

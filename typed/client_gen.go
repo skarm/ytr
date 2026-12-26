@@ -343,7 +343,7 @@ func (c *Client) UploadIssueAttachment(ctx context.Context, request UploadIssueA
 	}
 
 	options = append([]ytr.CallOption{ytr.WithQuery(query)}, options...)
-	return upload[Attachment](ctx, c.raw, ytr.OpUploadIssueAttachment, []string{request.IssueID}, request.File, options...)
+	return upload[Attachment](ctx, c.raw, ytr.OpUploadIssueAttachment, []string{request.IssueID}, request.File, false, options...)
 }
 
 // UploadTemporaryAttachment calls https://yandex.ru/support/tracker/ru/api/issues/temp-attachment.md.
@@ -354,7 +354,7 @@ func (c *Client) UploadTemporaryAttachment(ctx context.Context, request UploadTe
 	}
 
 	options = append([]ytr.CallOption{ytr.WithQuery(query)}, options...)
-	return upload[Attachment](ctx, c.raw, ytr.OpUploadTemporaryAttachment, []string{}, request.File, options...)
+	return upload[Attachment](ctx, c.raw, ytr.OpUploadTemporaryAttachment, []string{}, request.File, false, options...)
 }
 
 // DeleteIssueAttachment calls https://yandex.ru/support/tracker/ru/api/issues/delete-attachment.md.
@@ -1583,7 +1583,7 @@ func (c *Client) ImportIssueAttachment(ctx context.Context, request ImportIssueA
 	query.Add("createdBy", ""+request.CreatedBy)
 
 	options = append([]ytr.CallOption{ytr.WithQuery(query)}, options...)
-	return upload[Attachment](ctx, c.raw, ytr.OpImportIssueAttachment, []string{request.IssueID}, request.File, options...)
+	return upload[Attachment](ctx, c.raw, ytr.OpImportIssueAttachment, []string{request.IssueID}, request.File, false, options...)
 }
 
 // ImportCommentAttachment calls https://yandex.ru/support/tracker/ru/api/import/import-attachments.md.
@@ -1594,7 +1594,7 @@ func (c *Client) ImportCommentAttachment(ctx context.Context, request ImportComm
 	query.Add("createdBy", ""+request.CreatedBy)
 
 	options = append([]ytr.CallOption{ytr.WithQuery(query)}, options...)
-	return upload[Attachment](ctx, c.raw, ytr.OpImportCommentAttachment, []string{request.IssueID, request.CommentID}, request.File, options...)
+	return upload[Attachment](ctx, c.raw, ytr.OpImportCommentAttachment, []string{request.IssueID, request.CommentID}, request.File, false, options...)
 }
 
 // ImportIssueComment calls https://yandex.ru/support/tracker/ru/api/import/import-comments.md.
