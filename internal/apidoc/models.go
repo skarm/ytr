@@ -146,9 +146,16 @@ func validateModelOperation(model ModelOperation, op Operation) error {
 		return fmt.Errorf("path parameters: got %d, want %d", len(model.Paths), len(parameters))
 	}
 
+	fields := make(map[string]bool, len(parameters))
 	for i, name := range parameters {
 		first, size := utf8.DecodeRuneInString(name)
 		field := string(unicode.ToUpper(first)) + name[size:]
+
+		if fields[field] {
+			return fmt.Errorf("path parameter %d: duplicate request field %s", i+1, field)
+		}
+
+		fields[field] = true
 
 		fieldType := "string"
 		if name == "entityType" {

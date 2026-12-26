@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/skarm/ytr/internal/httpheader"
 )
 
 // ModelJSONKinds returns the possible wire kinds of a declared model expression.
@@ -81,7 +83,15 @@ func modelJSONKinds(value string, types map[string]ModelType, seen map[string]bo
 	}
 
 	var result []string
+
 	for _, variant := range model.Variants {
+		// A raw message can represent any JSON, but the union codec limits
+		// the arm to its declared wire kind.
+		if variant.JSONKind != "any" {
+			result = append(result, variant.JSONKind)
+			continue
+		}
+
 		result = append(result, modelJSONKinds(variant.Type, types, seen)...)
 	}
 
@@ -255,6 +265,8 @@ func validateModelUnion(model ModelType, types map[string]ModelType) error {
 	}
 
 	names, tags := map[string]bool{}, map[string]bool{}
+	kinds := map[string]bool{}
+
 	for _, variant := range model.Variants {
 		if !exportedIdentifier(variant.Name) || names[variant.Name] || slices.Contains([]string{"MarshalJSON", "UnmarshalJSON"}, variant.Name) {
 			return fmt.Errorf("variant %q: invalid or duplicate name", variant.Name)
@@ -263,6 +275,15 @@ func validateModelUnion(model ModelType, types map[string]ModelType) error {
 		names[variant.Name] = true
 		if err := validateModelVariant(model, variant, types); err != nil {
 			return fmt.Errorf("variant %s: %w", variant.Name, err)
+		}
+
+		// Only object alternatives can be distinguished by keys or tags.
+		if kind := variant.JSONKind; kind != "object" {
+			if kinds[kind] || kinds["any"] || (kind == "any" && len(kinds) > 0) {
+				return fmt.Errorf("variant %s: ambiguous JSON kind %s", variant.Name, kind)
+			}
+
+			kinds[kind] = true
 		}
 
 		for _, tag := range variant.Tags {
@@ -331,6 +352,10 @@ func validateVariantDiscriminator(model ModelType, variant ModelVariant, types m
 }
 
 func validateTypeExpression(value string, types map[string]ModelType) error {
+	if strings.Contains(value, "/") {
+		return fmt.Errorf("type %q must not contain comments", value)
+	}
+
 	if strings.IndexFunc(value, unicode.IsSpace) >= 0 {
 		return fmt.Errorf("type %q must use compact spelling without whitespace", value)
 	}
@@ -440,14 +465,8 @@ func validateOperationBindings(model ModelOperation, types map[string]ModelType)
 		return err
 	}
 
-	for _, header := range model.Headers {
-		if header.Key == "" {
-			return errors.New("header binding has no key")
-		}
-
-		if err := bind(header.Field, "*string"); err != nil {
-			return err
-		}
+	if err := bindModelHeaders(model.Headers, bind); err != nil {
+		return err
 	}
 
 	if err := bindModelBody(model, bind); err != nil {
@@ -495,6 +514,30 @@ func bindModelQueries(queries []ModelQuery, bind func(string, string) error) err
 		}
 
 		if err := bind(query.Field, want); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func bindModelHeaders(headers []ModelHeader, bind func(string, string) error) error {
+	// Header options use Set, so two fields cannot share a wire name.
+	seen := make(map[string]bool, len(headers))
+
+	for _, header := range headers {
+		if err := httpheader.Validate(header.Key, ""); err != nil {
+			return fmt.Errorf("header binding %s: %w", header.Field, err)
+		}
+
+		key := strings.ToLower(header.Key)
+		if seen[key] {
+			return fmt.Errorf("duplicate header binding for %s", header.Key)
+		}
+
+		seen[key] = true
+
+		if err := bind(header.Field, "*string"); err != nil {
 			return err
 		}
 	}

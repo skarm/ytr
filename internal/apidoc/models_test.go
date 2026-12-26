@@ -78,6 +78,25 @@ func TestModelValidationRejectsSemanticCorruption(t *testing.T) {
 				}
 			}
 		}},
+		{"ambiguous scalar union", func(m *apidoc.Models) {
+			m.Types = append(m.Types, apidoc.ModelType{Name: "Ambiguous", Kind: "union", Variants: []apidoc.ModelVariant{
+				{Name: "First", Type: "string", JSONKind: "string"},
+				{Name: "Second", Type: "string", JSONKind: "string"},
+			}})
+		}},
+		{"colliding header bindings", func(m *apidoc.Models) {
+			op := &m.Operations[0]
+			for i := range m.Types {
+				if m.Types[i].Name == op.Request {
+					for _, name := range []string{"FirstVersion", "SecondVersion"} {
+						m.Types[i].Fields = append(m.Types[i].Fields, apidoc.ModelField{Name: name, Type: "*string"})
+					}
+				}
+			}
+			op.Headers = []apidoc.ModelHeader{{Field: "FirstVersion", Key: "If-Match"}, {Field: "SecondVersion", Key: "if-match"}}
+		}},
+		{"managed header", func(m *apidoc.Models) { changeModelHeader(m, "hOsT") }},
+		{"invalid header", func(m *apidoc.Models) { changeModelHeader(m, "bad name") }},
 		{"wrong union wire type", func(m *apidoc.Models) {
 			for i := range m.Types {
 				if m.Types[i].Name == "StringOrNumber" {
@@ -214,7 +233,7 @@ func TestEvidenceKeepsBindingAndSectionBoundaries(t *testing.T) {
 	operation := apidoc.ModelOperation{Name: "GetExample", Request: "Request", Response: "struct{}", AllowEmpty: true, Encoding: "none", Source: "api/example.md"}
 	for index := range 13 {
 		name, header := fmt.Sprintf("Field%d", index), fmt.Sprintf("X-Other-%d", index)
-		if index == 1 || index == 12 {
+		if index == 1 {
 			header = "X-Value"
 		}
 		request.Fields = append(request.Fields, apidoc.ModelField{Name: name, Type: "*string"})
@@ -223,6 +242,12 @@ func TestEvidenceKeepsBindingAndSectionBoundaries(t *testing.T) {
 	models := apidoc.Models{Version: 1, Revision: "r1", Types: []apidoc.ModelType{request}, Operations: []apidoc.ModelOperation{operation}}
 	if err := apidoc.ValidateModels(models, catalog); err != nil {
 		t.Fatal(err)
+	}
+	// A conflicting transport binding cannot be generated, but evidence
+	// must still identify both source locations while the model is repaired.
+	models.Operations[0].Headers[12].Key = "X-Value"
+	if err := apidoc.ValidateModels(models, catalog); err == nil || !strings.Contains(err.Error(), "duplicate header binding") {
+		t.Fatalf("expected a header conflict, got %v", err)
 	}
 	document, err := apidoc.ExtractDocument("api/example.md", []byte(`## 2Заголовки
 | Параметр | Тип |
@@ -346,5 +371,34 @@ func TestRealRegistryLineSourcesKeepChangedFieldOwners(t *testing.T) {
 				t.Fatalf("wrong source owner: %+v", target)
 			}
 		})
+	}
+}
+
+func TestModelPathParametersMustRemainDistinct(t *testing.T) {
+	catalog, _, _ := fixture()
+	catalog.Operations[0].Path = "/v3/{id}/{Id}"
+	models := apidoc.Models{Version: 1, Revision: catalog.Revision, Types: []apidoc.ModelType{
+		{Name: "GetIssueRequest", Kind: "request", Fields: []apidoc.ModelField{{Name: "Id", Type: "string"}}},
+	}, Operations: []apidoc.ModelOperation{
+		{Name: "GetIssue", Request: "GetIssueRequest", Response: "json.RawMessage", Encoding: "none", Source: catalog.Operations[0].Source, Paths: []apidoc.ModelPath{{Name: "Id", Type: "string"}, {Name: "Id", Type: "string"}}},
+	}}
+	if err := apidoc.ValidateModels(models, catalog); err == nil {
+		t.Fatal("two distinct path arguments collapsed into a single field")
+	}
+}
+
+func TestModelTypeExpressionCannotCommentOutJSONTag(t *testing.T) {
+	models := apidoc.Models{Version: 1, Types: []apidoc.ModelType{{Name: "Payload", Kind: "struct", Fields: []apidoc.ModelField{{Name: "Value", Type: "string//", JSON: "wireName"}}}}}
+	if err := apidoc.ValidateModels(models, apidoc.Catalog{}); err == nil {
+		t.Fatal("line comment suppressing the wire name accepted")
+	}
+}
+
+func changeModelHeader(m *apidoc.Models, key string) {
+	for _, op := range m.Operations {
+		if len(op.Headers) != 0 {
+			op.Headers[0].Key = key
+			return
+		}
 	}
 }
