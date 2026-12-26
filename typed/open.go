@@ -17,7 +17,7 @@ func decodeOpenObject(data []byte, field func(string, *json.Decoder) (bool, erro
 	}
 
 	if token == nil {
-		return nil, nil
+		return nil, checkObjectEnd(decoder)
 	}
 
 	if token != json.Delim('{') {
@@ -33,12 +33,16 @@ func decodeOpenObject(data []byte, field func(string, *json.Decoder) (bool, erro
 		return nil, err
 	}
 
+	return extra, checkObjectEnd(decoder)
+}
+
+func checkObjectEnd(decoder *json.Decoder) error {
 	var trailing json.RawMessage
 	if err := decoder.Decode(&trailing); err != io.EOF {
-		return nil, errors.New("ytr/typed: trailing JSON")
+		return errors.New("ytr/typed: trailing JSON")
 	}
 
-	return extra, nil
+	return nil
 }
 
 func decodeObjectFields(decoder *json.Decoder, field func(string, *json.Decoder) (bool, error)) (map[string]json.RawMessage, error) {

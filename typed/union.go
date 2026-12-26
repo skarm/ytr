@@ -41,6 +41,12 @@ func marshalUnion(discriminator string, choices []unionChoice) ([]byte, error) {
 		return nil, err
 	}
 
+	// A raw message can encode a different JSON kind than its chosen arm.
+	// Preserve null for nil values and leave generic OneOrMany arms untyped.
+	if kind := selected.Kind; kind != "" && kind != "any" && data[0] != 'n' && jsonKind(data[0]) != kind {
+		return nil, fmt.Errorf("ytr/typed: expected %s for selected union variant", kind)
+	}
+
 	if err := checkDiscriminator(data, discriminator, selected.Tags); err != nil {
 		return nil, err
 	}
@@ -49,7 +55,7 @@ func marshalUnion(discriminator string, choices []unionChoice) ([]byte, error) {
 }
 
 func unmarshalUnion(data []byte, discriminator string, choices []unionChoice) error {
-	data = bytes.TrimSpace(data)
+	data = bytes.Trim(data, " \t\r\n")
 	if bytes.Equal(data, []byte("null")) {
 		return nil
 	}

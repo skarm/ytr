@@ -42,7 +42,7 @@ func (o Optional[T]) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON replaces the optional value only after successful decoding.
 func (o *Optional[T]) UnmarshalJSON(data []byte) error {
-	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		o.SetNull()
 		return nil
 	}

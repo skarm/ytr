@@ -2,6 +2,7 @@ package typed
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/skarm/ytr"
@@ -16,6 +17,10 @@ func (b extendedBody) MarshalJSON() ([]byte, error) {
 	data, err := json.Marshal(b.Value)
 	if err != nil || len(b.Extra) == 0 {
 		return data, err
+	}
+
+	if data[0] != '{' {
+		return nil, errors.New("ytr/typed: extension fields require an object")
 	}
 
 	var fields map[string]json.RawMessage

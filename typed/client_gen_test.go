@@ -1418,3 +1418,42 @@ func BenchmarkTypedIssueParallel(b *testing.B) {
 		})
 	}
 }
+
+func TestOpenObjectRejectsTrailingDataAfterNull(t *testing.T) {
+	for _, value := range []interface {
+		json.Marshaler
+		json.Unmarshaler
+	}{
+		&typed.Issue{Summary: "retained"},
+		&typed.UpdateIssueRequestBody{Summary: typed.Value(typed.Replace("retained"))},
+	} {
+		before := mustRequestJSON(t, value)
+		for _, data := range []string{"null {}", "null!", "null null"} {
+			if err := value.UnmarshalJSON([]byte(data)); err == nil {
+				t.Errorf("%T accepted %q", value, data)
+			}
+			if !bytes.Equal(before, mustRequestJSON(t, value)) {
+				t.Errorf("%T changed after failed decode", value)
+			}
+		}
+		if err := value.UnmarshalJSON([]byte(" null \n")); err != nil {
+			t.Errorf("%T rejected valid null: %v", value, err)
+		}
+	}
+}
+
+func TestExtraFieldsRequireObjectBody(t *testing.T) {
+	client, err := typed.New(coreConfig(func(*http.Request) (*http.Response, error) {
+		t.Fatal("sent invalid extension request")
+		return nil, nil
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, body := range []typed.UpdateIssueTypeRequestBody{{}, {Array: typed.Ptr([]typed.UpdateIssueTypeRequestBodyObject{})}} {
+		_, err := client.UpdateIssueType(t.Context(), typed.UpdateIssueTypeRequest{TypeID: "1", Body: body, ExtraFields: ytr.Fields{"extra": true}})
+		if err == nil || !strings.Contains(err.Error(), "extension fields require an object") {
+			t.Errorf("non-object body: %v", err)
+		}
+	}
+}

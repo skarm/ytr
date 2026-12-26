@@ -312,3 +312,39 @@ func FuzzTypedJSONCodecs(f *testing.F) {
 		}
 	})
 }
+
+func TestDirectCodecsRejectNonJSONWhitespace(t *testing.T) {
+	for _, codec := range []json.Unmarshaler{
+		typed.Ptr(typed.Value("original")),
+		typed.Ptr(typed.Replace("original")),
+		typed.Ptr(typed.Ref("original")),
+	} {
+		for _, data := range []string{"\vnull", "null\u00a0"} {
+			if err := codec.UnmarshalJSON([]byte(data)); err == nil {
+				t.Errorf("%T accepted %q", codec, data)
+			}
+		}
+		if err := codec.UnmarshalJSON([]byte(" \t\r\nnull ")); err != nil {
+			t.Errorf("%T rejected JSON whitespace: %v", codec, err)
+		}
+	}
+}
+
+func TestRawUnionArmRequiresObject(t *testing.T) {
+	for _, raw := range []string{`true`, `[]`, `42`, `"wrong arm"`, `{}`, `null`} {
+		data := json.RawMessage(raw)
+		for _, value := range []any{
+			typed.CreateFilterRequestBodyGroupBy{JSON: &data},
+			typed.StringOrUndocumentedObject{JSON: &data},
+		} {
+			got, err := json.Marshal(value)
+			if raw == "{}" || raw == "null" {
+				if err != nil || string(got) != raw {
+					t.Errorf("%T: got %s, %v, want %s", value, got, err, raw)
+				}
+			} else if err == nil {
+				t.Errorf("%T encoded %s as an object", value, got)
+			}
+		}
+	}
+}

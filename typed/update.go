@@ -70,7 +70,7 @@ func (u Update[T]) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON replaces the update only on successful decoding.
 func (u *Update[T]) UnmarshalJSON(data []byte) error {
-	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		*u = Update[T]{}
 		return nil
 	}
@@ -168,7 +168,7 @@ func (u *CollectionUpdate[T]) UnmarshalJSON(data []byte) error {
 }
 
 func firstByte(data []byte) byte {
-	data = bytes.TrimSpace(data)
+	data = bytes.Trim(data, " \t\r\n")
 	if len(data) == 0 {
 		return 0
 	}
