@@ -12,7 +12,7 @@ import (
 )
 
 func renderTypedFile(path, source string, models apidoc.Models) ([]byte, error) {
-	funcs := template.FuncMap{"modelImports": modelImports, "clientImports": clientImports, "queryValue": queryValue, "pathValue": pathValue}
+	funcs := template.FuncMap{"comment": commentText, "modelImports": modelImports, "clientImports": clientImports, "queryValue": queryValue, "pathValue": pathValue}
 
 	tmpl, err := template.New("typed").Funcs(funcs).Parse(source)
 	if err != nil {
@@ -144,8 +144,8 @@ package typed
 {{end}}
 
 {{range .Types}}
-// {{.Name}}{{if .Source}} is defined by {{.Source}}{{else}} describes a documented Tracker value{{end}}.
-{{if .OpenReason}}// Open value: {{.OpenReason}}
+// {{.Name}}{{if .Source}} is defined by {{comment .Source}}{{else}} describes a documented Tracker value{{end}}.
+{{if .OpenReason}}// Open value: {{comment .OpenReason}}
 {{end}}{{if eq .Kind "alias"}}type {{.Name}} {{.Target}}
 {{else if eq .Kind "union"}}type {{.Name}} struct {
 {{range .Variants}} {{.Name}} *{{.Type}} ` + "`json:\"-\"`" + `
@@ -200,7 +200,7 @@ import (
 )
 
 {{range .Operations}}
-// {{.Name}} calls https://yandex.ru/support/tracker/ru/{{.Source}}.
+// {{.Name}} calls https://yandex.ru/support/tracker/ru/{{comment .Source}}.
 func (c *Client) {{.Name}}(ctx context.Context, request {{.Request}}, options ...ytr.CallOption) ({{if .Stream}}*ytr.Download{{else}}*Result[{{.Response}}]{{end}}, error) {
  {{if .Queries}}query := make(url.Values)
  {{range .Queries}}{{if .Optional}}if request.{{.Field}} != nil { query.Add({{printf "%q" .Key}}, {{printf "%q" .Prefix}}+{{queryValue .}}) }

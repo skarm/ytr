@@ -270,6 +270,10 @@ func validateOperation(op Operation) error {
 		return fmt.Errorf("invalid API path: %s", op.Path)
 	}
 
+	if _, err := url.Parse(op.Path); err != nil {
+		return fmt.Errorf("operation %s: invalid API path: %w", op.Name, err)
+	}
+
 	if err := validateOperationSymbols(op); err != nil {
 		return err
 	}

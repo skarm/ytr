@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
 	"strings"
@@ -115,6 +117,8 @@ func TestGeneratorRejectsUnusableMethodAndPathIdentifiers(t *testing.T) {
 		{"GetItems", "/v3/items/{nil}", "", ""},
 		{"GetItems", "/v3/items?fixed=true", "", ""},
 		{"GetItems", "/v3/items#fragment", "", ""},
+		{"GetItems", "/v3/items/%ZZ", "", ""},
+		{"GetItems", "/v3/items/bad\npath", "", ""},
 		{"DownloadItems", "/v3/items", "json", "stream"},
 	} {
 		t.Run(test.name+test.path, func(t *testing.T) {
@@ -150,5 +154,52 @@ func TestGeneratorRejectsUnusableMethodAndPathIdentifiers(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestGenerateKeepsMultilineMetadataInComments(t *testing.T) {
+	t.Chdir(t.TempDir())
+	catalog := writeTypedTestCatalog(t)
+	catalog.Operations[0].Summary = "Read entity\r\nvar UnexpectedSummary int //"
+	catalog.Operations[0].Source = "api/get.md\nvar UnexpectedSource int //"
+	writeTypedTestJSON(t, "api/catalog.json", catalog)
+	writeTestModels(t, catalog)
+	var models apidoc.Models
+	if err := json.Unmarshal(readTypedTestFile(t, "api/models.json"), &models); err != nil {
+		t.Fatal(err)
+	}
+	models.Types = append(models.Types, apidoc.ModelType{Name: "OpenBody", Kind: "struct", Open: true, OpenReason: "Custom fields\nvar UnexpectedReason int //"})
+	writeTypedTestJSON(t, "api/models.json", models)
+	if err := generate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"methods_gen.go", "typed/models_gen.go", "typed/client_gen.go"} {
+		file, err := parser.ParseFile(token.NewFileSet(), path, readTypedTestFile(t, path), parser.AllErrors)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name := range file.Scope.Objects {
+			if strings.HasPrefix(name, "Unexpected") {
+				t.Errorf("metadata introduced declaration %s in %s", name, path)
+			}
+		}
+	}
+}
+
+func TestGenerateRejectsSymlinkedOutputDirectory(t *testing.T) {
+	t.Chdir(t.TempDir())
+	writeTestModels(t, writeTypedTestCatalog(t))
+	outside := t.TempDir()
+	if err := os.Symlink(outside, "typed"); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := generate(); err == nil {
+		t.Error("followed symlinked typed directory")
+	}
+	if _, err := os.Stat("methods_gen.go"); !os.IsNotExist(err) {
+		t.Errorf("modified root output before preflight: %v", err)
+	}
+	if files, err := os.ReadDir(outside); err != nil || len(files) != 0 {
+		t.Errorf("external directory: %v, %v", files, err)
 	}
 }

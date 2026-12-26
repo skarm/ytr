@@ -115,11 +115,13 @@ func TestEveryDocumentedOperationOnWire(t *testing.T) {
 			}
 			expected := strings.SplitN(signature, " ", 2)
 			values := map[string]string{"тип_сущности": "goal"}
+			position := 0
 			route := pathParameterPattern.ReplaceAllStringFunc(expected[1], func(s string) string {
+				position++
 				if value := values[s[1:len(s)-1]]; value != "" {
 					return value
 				}
-				return "fixture"
+				return "fixture" + strconv.Itoa(position)
 			})
 			called := false
 			c := client(t, func(r *http.Request) (*http.Response, error) {
@@ -157,11 +159,11 @@ func TestEveryDocumentedOperationOnWire(t *testing.T) {
 				t.Fatal("public method missing")
 			}
 			args := []reflect.Value{reflect.ValueOf(context.Background())}
-			for _, name := range apidoc.PathParameters(op.Path) {
+			for i, name := range apidoc.PathParameters(op.Path) {
 				if name == "entityType" {
 					args = append(args, reflect.ValueOf(ytr.Goal))
 				} else {
-					args = append(args, reflect.ValueOf("fixture"))
+					args = append(args, reflect.ValueOf("fixture"+strconv.Itoa(i+1)))
 				}
 			}
 			switch op.Request {

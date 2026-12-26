@@ -54,6 +54,15 @@ func generate() error {
 		return err
 	}
 
+	info, err := os.Lstat("typed")
+	if err != nil {
+		return err
+	}
+
+	if !info.IsDir() {
+		return &os.PathError{Op: "generate", Path: "typed", Err: errors.New("output directory must not be a symlink")}
+	}
+
 	outputs := []struct {
 		path string
 		data []byte
@@ -140,6 +149,11 @@ func writeCatalog(out *bytes.Buffer, c apidoc.Catalog) {
 	fmt.Fprintln(out, "}")
 }
 
+// Keep registry text inside the generated line comment.
+func commentText(value string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(value, "\r", " "), "\n", " ")
+}
+
 func writeMethod(out *bytes.Buffer, op apidoc.Operation, index int) {
 	pathParameters := apidoc.PathParameters(op.Path)
 	parameters := []string{"ctx context.Context"}
@@ -165,8 +179,8 @@ func writeMethod(out *bytes.Buffer, op apidoc.Operation, index int) {
 
 	parameters = append(parameters, "options ...CallOption")
 
-	fmt.Fprintf(out, "\n// %s — %s.\n", op.Name, op.Summary)
-	fmt.Fprintf(out, "// See https://yandex.ru/support/tracker/ru/%s\n", op.Source)
+	fmt.Fprintf(out, "\n// %s — %s.\n", op.Name, commentText(op.Summary))
+	fmt.Fprintf(out, "// See https://yandex.ru/support/tracker/ru/%s\n", commentText(op.Source))
 	fmt.Fprintf(out, "func (c *Client) %s(%s) (*%s, error) {\n", op.Name, strings.Join(parameters, ", "), spec.responseType)
 	fmt.Fprintf(out, "return c.%s(ctx, operations[%d], []string{%s}%s, options...)\n}\n", spec.clientMethod, index, strings.Join(pathArguments, ", "), spec.argument)
 }
