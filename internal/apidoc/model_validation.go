@@ -202,6 +202,12 @@ func validateValueCycles(types map[string]ModelType) error {
 }
 
 func validateModelType(model ModelType, types map[string]ModelType) error {
+	if model.Alternate != nil {
+		if err := validateAlternate(model, types); err != nil {
+			return err
+		}
+	}
+
 	switch model.Kind {
 	case "alias":
 		return validateModelAlias(model, types)
@@ -242,6 +248,40 @@ func validateModelType(model ModelType, types map[string]ModelType) error {
 		if field.Optional != strings.HasPrefix(field.Type, "Optional[") || (field.Optional && field.OmitEmpty) {
 			return fmt.Errorf("field %s: optional presence disagrees with type or omitempty", field.Name)
 		}
+	}
+
+	return nil
+}
+
+func validateAlternate(model ModelType, types map[string]ModelType) error {
+	alt := model.Alternate
+	if model.Kind != "struct" || model.Open || !exportedIdentifier(alt.Name) {
+		return errors.New("alternate needs a closed struct and an exported field name")
+	}
+
+	found := false
+
+	for _, field := range model.Fields {
+		if field.Name == alt.Name || field.Name == "MarshalJSON" || field.Name == "UnmarshalJSON" {
+			return fmt.Errorf("alternate conflicts with %s", field.Name)
+		}
+
+		if field.Name == alt.Field && (field.Type == "string" || field.Type == "Optional[string]") {
+			found = true
+		}
+	}
+
+	if !found || alt.Name == "MarshalJSON" || alt.Name == "UnmarshalJSON" {
+		return errors.New("invalid alternate name or missing string field")
+	}
+
+	if err := validateTypeExpression(alt.Type, types); err != nil {
+		return err
+	}
+
+	kinds := ModelJSONKinds(alt.Type, types)
+	if !slices.Contains(kinds, "object") || slices.Contains(kinds, "null") {
+		return errors.New("alternate must support a JSON object and exclude null")
 	}
 
 	return nil

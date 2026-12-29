@@ -304,7 +304,14 @@ func TestModelSourceLocationsKeepDocumentIdentity(t *testing.T) {
 				}
 				models := apidoc.Models{Types: []apidoc.ModelType{model}, Operations: []apidoc.ModelOperation{{Name: "CreateItem", Source: "api/example.md", Body: "Body"}}}
 				targets := apidoc.ModelTargets(models)
-				if len(targets) != 1 || targets[0].Source != test.want {
+				count := 1
+				if test.want != "api/example.md" {
+					count++
+					if len(targets) != count || targets[1].Source != "api/example.md" || targets[1].Path != "/value" {
+						t.Fatalf("missing operation binding: %+v", targets)
+					}
+				}
+				if len(targets) != count || targets[0].Source != test.want {
 					t.Fatalf("fieldSource=%v: source identity lost: %+v", fieldSource, targets)
 				}
 			}
@@ -427,5 +434,25 @@ func TestUntaggedObjectUnionNeedsDistinctKeys(t *testing.T) {
 				t.Fatalf("valid=%t, got %v", test.valid, err)
 			}
 		})
+	}
+}
+
+func TestSharedAlternateEvidenceOnOperationPage(t *testing.T) {
+	models := apidoc.Models{
+		Types: []apidoc.ModelType{
+			{Name: "Workflow", Kind: "struct", Source: "shared.md", Fields: []apidoc.ModelField{{Name: "Action", JSON: "action", Type: "Action"}}},
+			{Name: "Action", Kind: "struct", Source: "action.md", Fields: []apidoc.ModelField{{Name: "Name", JSON: "name", Type: "string"}}, Alternate: &apidoc.AlternateField{Field: "Name", Name: "Translations", Type: "map[string]string"}},
+		},
+		Operations: []apidoc.ModelOperation{{Name: "GetWorkflow", Source: "get.md", Response: "Workflow"}},
+	}
+	doc := apidoc.Document{Path: "get.md", Fields: []apidoc.DocumentField{{Name: "name", Section: "Формат ответа {#answer} / Поля объекта action", Type: "Объект"}}}
+	docs := apidoc.Documents{Pages: []apidoc.Document{doc}}
+	if problems := apidoc.CheckModelEvidence(docs, models); len(problems) != 0 {
+		t.Fatal(problems)
+	}
+	doc.Fields[0].Type = "Число"
+	problems := apidoc.CheckModelEvidence(docs, models)
+	if len(problems) != 1 || problems[0].Target.Path != "/action/name" || problems[0].Target.Model != "Action" {
+		t.Fatalf("incorrect inline binding: %+v", problems)
 	}
 }

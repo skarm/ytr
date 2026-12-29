@@ -19,6 +19,13 @@ type ModelType struct {
 	Open                                                  bool
 	Fields                                                []ModelField
 	Variants                                              []ModelVariant
+	Alternate                                             *AlternateField
+}
+
+// AlternateField preserves an existing string field when the API also
+// accepts a structured value under the same JSON key.
+type AlternateField struct {
+	Field, Name, Type string
 }
 
 type ModelField struct {

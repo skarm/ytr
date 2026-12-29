@@ -47,7 +47,13 @@ func modelImports(models apidoc.Models) []string {
 			expressions = append(expressions, variant.Type)
 		}
 
-		if model.Open {
+		if model.Alternate != nil {
+			imports["errors"] = true
+
+			expressions = append(expressions, model.Alternate.Type)
+		}
+
+		if model.Open || model.Alternate != nil {
 			imports["encoding/json"] = true
 		}
 
@@ -165,10 +171,39 @@ func (v *{{.Name}}) UnmarshalJSON(data []byte) error {
 }
 {{else}}type {{.Name}} struct {
 {{range .Fields}} {{.Name}} {{.Type}}{{if .JSON}} ` + "`json:\"{{.JSON}}{{if .Optional}},omitzero{{else if .OmitEmpty}},omitempty{{end}}\"`" + `{{end}}
+{{end}}{{if .Alternate}} // {{.Alternate.Name}} is the alternative representation of {{.Alternate.Field}}.
+ {{.Alternate.Name}} *{{.Alternate.Type}} ` + "`json:\"-\"`" + `
 {{end}}{{if .Open}} // AdditionalFields retains organization-defined fields as exact JSON.
  AdditionalFields map[string]json.RawMessage ` + "`json:\"-\"`" + `
 {{end}}}
-{{if .Open}}func (v {{.Name}}) MarshalJSON() ([]byte, error) {
+{{if .Alternate}}{{$model := .}}{{range .Fields}}{{if eq .Name $model.Alternate.Field}}
+func (v {{$model.Name}}) MarshalJSON() ([]byte, error) {
+ type plain {{$model.Name}}
+ if v.{{$model.Alternate.Name}} == nil { return json.Marshal(plain(v)) }
+ if {{if .Optional}}v.{{.Name}}.IsSet(){{else}}v.{{.Name}} != ""{{end}} {
+  return nil, errors.New("ytr/typed: conflicting representations of {{$model.Name}}.{{.Name}}")
+ }
+ return json.Marshal(struct {
+  plain
+  Value *{{$model.Alternate.Type}} ` + "`json:\"{{.JSON}}\"`" + `
+ }{plain(v), v.{{$model.Alternate.Name}}})
+}
+func (v *{{$model.Name}}) UnmarshalJSON(data []byte) error {
+ type plain {{$model.Name}}
+ var wire struct {
+  plain
+  Value json.RawMessage ` + "`json:\"{{.JSON}}\"`" + `
+ }
+ if err := json.Unmarshal(data, &wire); err != nil { return err }
+ if len(wire.Value) > 0 {
+  var dst any = &wire.plain.{{.Name}}
+  if wire.Value[0] != '"' && wire.Value[0] != 'n' { dst = &wire.plain.{{$model.Alternate.Name}} }
+  if err := decodeValueJSON(wire.Value, dst); err != nil { return err }
+ }
+ *v = {{$model.Name}}(wire.plain)
+ return nil
+}
+{{end}}{{end}}{{end}}{{if .Open}}func (v {{.Name}}) MarshalJSON() ([]byte, error) {
  type plain {{.Name}}
  return extendedBody{Value:plain(v), Extra:rawFields(v.AdditionalFields)}.MarshalJSON()
 }

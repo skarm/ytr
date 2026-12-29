@@ -48,7 +48,7 @@ type modelTargetKey struct{ pointer, source, role, path, sections string }
 
 type modelTrace struct {
 	source, role, prefix, operation string
-	owner                           string
+	owner, ownerPath                string
 	sections                        []string
 	stack                           map[string]bool
 }
@@ -171,16 +171,28 @@ func (r *modelTargetResolver) walkModel(name string, model ModelType, trace mode
 		}
 
 		next.prefix += "/" + field.JSON
+		next.ownerPath += "/" + field.JSON
+
 		if field.JSON != "" {
 			var sections []string
 			if next.source == trace.owner {
 				sections = trace.sections
 			}
 
-			r.add(ModelTarget{Pointer: fmt.Sprintf("/types/%d/fields/%d/type", r.indexes[name], index), Model: name, Field: field.Name, JSON: field.JSON, Type: field.Type, Source: next.source, Role: trace.role, Path: next.prefix, Sections: sections}, trace.operation)
+			target := ModelTarget{Pointer: fmt.Sprintf("/types/%d/fields/%d/type", r.indexes[name], index), Model: name, Field: field.Name, JSON: field.JSON, Type: field.Type, Source: next.source, Role: trace.role, Path: next.prefix, Sections: sections}
+			r.add(target, trace.operation)
+			// A shared definition can also be documented inline on the operation page.
+			if (next.source != trace.owner || next.prefix != next.ownerPath) && trace.owner != "" {
+				target.Source, target.Path, target.Sections = trace.owner, next.ownerPath, trace.sections
+				r.add(target, trace.operation)
+			}
 		}
 
 		r.walk(field.Type, next)
+
+		if alt := model.Alternate; alt != nil && alt.Field == field.Name {
+			r.walk(alt.Type, next)
+		}
 	}
 
 	for _, variant := range model.Variants {
@@ -271,6 +283,10 @@ func checkModelEvidence(documents Documents, models Models, targets targetIndex)
 				}
 
 				actual := ModelJSONKinds(target.Type, types)
+				if alt := types[target.Model].Alternate; alt != nil && alt.Field == target.Field {
+					actual = append(actual, ModelJSONKinds(alt.Type, types)...)
+				}
+
 				if kindsOverlap(kinds, actual) {
 					continue
 				}
@@ -342,7 +358,7 @@ func fieldContainerMatches(field DocumentField, target ModelTarget) bool {
 		group = group[index+3:]
 	}
 
-	if strings.Contains(group, "объект") || strings.Contains(group, "Объект") || strings.Contains(group, "массива") {
+	if strings.HasPrefix(group, "Ссылка на ") || strings.Contains(group, "объект") || strings.Contains(group, "Объект") || strings.Contains(group, "массива") {
 		path := strings.Trim(target.Path, "/")
 
 		end := strings.LastIndexByte(path, '/')
@@ -353,6 +369,25 @@ func fieldContainerMatches(field DocumentField, target ModelTarget) bool {
 		parent := path[:end]
 		if start := strings.LastIndexByte(parent, '/'); start >= 0 {
 			parent = parent[start+1:]
+		}
+
+		switch {
+		case strings.HasSuffix(group, "{#input-references}"):
+			return parent == "issueType" || parent == "components"
+		case strings.HasSuffix(group, "{#action-fields}"):
+			return parent == "actions" || parent == "initialAction" || parent == "metaAction" || parent == "action"
+		case strings.HasSuffix(group, "{#step-fields}"):
+			return parent == "steps" || parent == "step"
+		case strings.HasSuffix(group, "{#user-ref}"):
+			return parent == "lead" || parent == "teamUsers"
+		case strings.HasSuffix(group, "{#catalog-ref}"):
+			return parent == "defaultType" || parent == "defaultPriority" || parent == "issueTypes" || parent == "statusOnLink"
+		case strings.HasSuffix(group, "{#group-ref}"):
+			return parent == "teamGroups"
+		case strings.HasSuffix(group, "{#department-service-ref}"):
+			return parent == "department" || parent == "service"
+		case strings.HasSuffix(group, "{#field-workflow-ref}"):
+			return parent == "fields" || parent == "notificationFields" || parent == "workflows"
 		}
 
 		return hasModelContainer(group, parent)
