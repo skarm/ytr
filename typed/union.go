@@ -92,20 +92,20 @@ func selectUnion(data []byte, discriminator string, candidates []unionChoice) (u
 		return unionChoice{}, errors.New("ytr/typed: JSON type does not match union")
 	}
 
+	if discriminator != "" {
+		return selectTaggedUnion(data, discriminator, candidates)
+	}
+
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(data, &object); err != nil {
 		return unionChoice{}, err
 	}
 
-	if discriminator != "" {
-		return selectTaggedUnion(object, discriminator, candidates)
-	}
-
 	return selectObjectUnion(object, candidates)
 }
 
-func selectTaggedUnion(object map[string]json.RawMessage, discriminator string, candidates []unionChoice) (unionChoice, error) {
-	tag, err := readDiscriminator(object, discriminator)
+func selectTaggedUnion(data []byte, discriminator string, candidates []unionChoice) (unionChoice, error) {
+	tag, err := readDiscriminator(data, discriminator)
 	if err != nil {
 		return unionChoice{}, err
 	}
@@ -119,17 +119,30 @@ func selectTaggedUnion(object map[string]json.RawMessage, discriminator string, 
 	return unionChoice{}, fmt.Errorf("ytr/typed: unknown %s discriminator %q", discriminator, tag)
 }
 
-func readDiscriminator(object map[string]json.RawMessage, discriminator string) (string, error) {
-	for key := range object {
+func readDiscriminator(data []byte, discriminator string) (string, error) {
+	// Keep only the last exact tag. Other members are decoded by the selected arm.
+	var rawTag json.RawMessage
+
+	_, err := decodeOpenObject(data, func(key string, raw []byte) (bool, error) {
+		if key == discriminator {
+			rawTag = append(rawTag[:0], raw...)
+			return true, nil
+		}
+
 		// encoding/json also matches struct fields case-insensitively. Reject
 		// aliases that could override the exact key used to select a variant.
-		if key != discriminator && strings.EqualFold(key, discriminator) {
-			return "", fmt.Errorf("ytr/typed: ambiguous %s discriminator field %q", discriminator, key)
+		if strings.EqualFold(key, discriminator) {
+			return true, fmt.Errorf("ytr/typed: ambiguous %s discriminator field %q", discriminator, key)
 		}
+
+		return true, nil
+	})
+	if err != nil {
+		return "", err
 	}
 
 	var tag string
-	if err := json.Unmarshal(object[discriminator], &tag); err != nil {
+	if err := json.Unmarshal(rawTag, &tag); err != nil {
 		return "", err
 	}
 
@@ -137,29 +150,52 @@ func readDiscriminator(object map[string]json.RawMessage, discriminator string) 
 }
 
 func selectObjectUnion(object map[string]json.RawMessage, candidates []unionChoice) (unionChoice, error) {
-	best, score, ties := -1, -1, 0
-
-	for i, candidate := range candidates {
-		found := 0
-
-		for _, key := range candidate.Keys {
-			if _, ok := object[key]; ok {
-				found++
-			}
-		}
-
-		if found > score {
-			best, score, ties = i, found, 1
-		} else if found == score {
-			ties++
-		}
+	// Prefer exact matches. Fall back to encoding/json's case folding only
+	// when no distinguishing key matched any variant exactly.
+	choice, score, ties := bestObjectMatch(object, candidates, false)
+	if score == 0 {
+		choice, _, ties = bestObjectMatch(object, candidates, true)
 	}
 
 	if ties != 1 {
 		return unionChoice{}, errors.New("ytr/typed: ambiguous object union")
 	}
 
-	return candidates[best], nil
+	return choice, nil
+}
+
+func bestObjectMatch(object map[string]json.RawMessage, candidates []unionChoice, fold bool) (unionChoice, int, int) {
+	var best unionChoice
+
+	score, ties := -1, 0
+
+	for _, candidate := range candidates {
+		found := 0
+
+		for _, key := range candidate.Keys {
+			if _, ok := object[key]; ok || fold && hasFoldedKey(object, key) {
+				found++
+			}
+		}
+
+		if found > score {
+			best, score, ties = candidate, found, 1
+		} else if found == score {
+			ties++
+		}
+	}
+
+	return best, score, ties
+}
+
+func hasFoldedKey(object map[string]json.RawMessage, key string) bool {
+	for name := range object {
+		if strings.EqualFold(name, key) {
+			return true
+		}
+	}
+
+	return false
 }
 
 func checkDiscriminator(data []byte, discriminator string, tags []string) error {
@@ -167,12 +203,7 @@ func checkDiscriminator(data []byte, discriminator string, tags []string) error 
 		return nil
 	}
 
-	var object map[string]json.RawMessage
-	if err := json.Unmarshal(data, &object); err != nil {
-		return err
-	}
-
-	tag, err := readDiscriminator(object, discriminator)
+	tag, err := readDiscriminator(data, discriminator)
 	if err != nil {
 		return err
 	}

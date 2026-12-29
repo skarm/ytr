@@ -295,6 +295,43 @@ func validateModelUnion(model ModelType, types map[string]ModelType) error {
 		}
 	}
 
+	if model.Discriminator == "" {
+		return validateObjectKeys(model.Variants)
+	}
+
+	return nil
+}
+
+// An object variant must be able to score strictly more matching keys
+// than every other candidate. A subset can only tie or lose.
+func validateObjectKeys(variants []ModelVariant) error {
+	for i, variant := range variants {
+		if variant.JSONKind != "object" && variant.JSONKind != "any" {
+			continue
+		}
+
+		for j, key := range variant.Keys {
+			if slices.Contains(variant.Keys[:j], key) {
+				return fmt.Errorf("variant %s: duplicate distinguishing key %q", variant.Name, key)
+			}
+		}
+
+		if variant.JSONKind == "any" {
+			// A wildcard may also be selected for non-object input.
+			continue
+		}
+
+		for j, other := range variants {
+			if i == j || (other.JSONKind != "object" && other.JSONKind != "any") {
+				continue
+			}
+
+			if !slices.ContainsFunc(variant.Keys, func(key string) bool { return !slices.Contains(other.Keys, key) }) {
+				return fmt.Errorf("variant %s: cannot outscore %s on object keys", variant.Name, other.Name)
+			}
+		}
+	}
+
 	return nil
 }
 

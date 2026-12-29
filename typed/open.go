@@ -97,6 +97,14 @@ func decodeObjectFields(decoder *jsontext.Decoder, field func(string, []byte) (b
 // Starting with the current value preserves duplicate-member semantics
 // without making the whole DTO escape to the heap.
 func decodeOpenField[T any](raw []byte, value T) (T, error) {
-	err := json.Unmarshal(raw, &value)
+	// ReadValue already isolated a complete JSON value. Let SDK codecs
+	// apply their own number handling without another streaming decoder.
+	if codec, ok := any(&value).(json.Unmarshaler); ok {
+		err := codec.UnmarshalJSON(raw)
+		return value, err
+	}
+
+	err := decodeValueJSON(raw, &value)
+
 	return value, err
 }

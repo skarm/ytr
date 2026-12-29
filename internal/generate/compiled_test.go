@@ -71,7 +71,7 @@ func TestGeneratedFixtureCompilesAndExecutesIndependentExpectations(t *testing.T
 		t.Fatal(err)
 	}
 	run := func() ([]byte, error) {
-		cmd := exec.CommandContext(t.Context(), "go", "test", "-count=1", "./typed")
+		cmd := exec.CommandContext(t.Context(), "go", "test", "-vet=all", "-count=1", "./typed")
 		cmd.Dir = fixture
 		cmd.Env = append(os.Environ(), "GOWORK=off", "GOPROXY=off")
 		return cmd.CombinedOutput()
@@ -116,6 +116,10 @@ func compiledFixtureModels() apidoc.Models {
 		models.Types = append(models.Types, apidoc.ModelType{Name: name, Kind: "union", Variants: []apidoc.ModelVariant{{Name: "String", Type: "string", JSONKind: "string"}, {Name: "Number", Type: "json.Number", JSONKind: "number"}}})
 	}
 	models.Types = append(models.Types, apidoc.ModelType{Name: "Évidence", Kind: "struct", Open: true, Fields: []apidoc.ModelField{{Name: "Значение", JSON: "ключ", Type: "Optional[bool]", Optional: true}}})
+	models.Types = append(models.Types,
+		apidoc.ModelType{Name: "CustomOnly", Kind: "struct", Open: true},
+		apidoc.ModelType{Name: "Dynamic", Kind: "struct", Open: true, Fields: []apidoc.ModelField{{Name: "Attributes", JSON: "attributes", Type: "ytr.Fields"}}},
+	)
 	return models
 }
 
@@ -149,5 +153,10 @@ func TestGeneratedWire(t *testing.T){
  if err:=json.Unmarshal([]byte("{\"ключ\":false,\"custom\":9007199254740993}"),&unicodeValue);err!=nil{t.Fatal(err)}
  if value,present:=unicodeValue.Значение.Get();value||!present||string(unicodeValue.AdditionalFields["custom"])!="9007199254740993"{t.Fatal("Unicode model/JSON names changed")}
  if calls!=4{t.Fatal("wrong number of calls",calls)}
+ var custom typed.CustomOnly
+ if err:=json.Unmarshal([]byte("{\"custom\":false}"),&custom);err!=nil||string(custom.AdditionalFields["custom"])!="false"{t.Fatal("lost custom field",err)}
+ var dynamic typed.Dynamic
+ if err:=json.Unmarshal([]byte("{\"attributes\":{\"id\":9007199254740993}}"),&dynamic);err!=nil{t.Fatal(err)}
+ if got:=dynamic.Attributes["id"];got!=json.Number("9007199254740993"){t.Fatalf("dynamic number lost precision: %T %v",got,got)}
 }
 `

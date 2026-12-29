@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/skarm/ytr/typed"
@@ -232,6 +233,26 @@ func TestTaggedUnionKeepsExactDiscriminatorLastWinsAndUnknownFields(t *testing.T
 }
 
 func TestUntaggedUnionKeepsCaseInsensitiveObjectFields(t *testing.T) {
+	var project typed.IssueProject
+	if err := json.Unmarshal([]byte(`{"ID":"project-id"}`), &project); err != nil {
+		t.Fatal(err)
+	}
+	if project.ResourceRef == nil || project.ResourceRef.ID != "project-id" {
+		t.Fatalf("case-insensitive project reference lost: %+v", project)
+	}
+	if err := json.Unmarshal([]byte(`{"ID":"other","PRIMARY":{}}`), &project); err == nil {
+		t.Fatal("ambiguous case-insensitive project accepted")
+	}
+	if project.ResourceRef == nil || project.ResourceRef.ID != "project-id" {
+		t.Fatalf("ambiguous project changed retained data: %+v", project)
+	}
+	if err := json.Unmarshal([]byte(`{"ID":"other","primary":{"id":"exact"}}`), &project); err != nil {
+		t.Fatal(err)
+	}
+	if project.IssueProjectOption1 == nil || project.IssueProjectOption1.Primary == nil || project.IssueProjectOption1.Primary.ID != "exact" {
+		t.Fatalf("exact project key lost precedence: %+v", project)
+	}
+
 	var value typed.Reference
 	if err := json.Unmarshal([]byte(`{"KEY":"SDK","unknown":false}`), &value); err != nil {
 		t.Fatal(err)
@@ -245,7 +266,16 @@ func TestUntaggedUnionKeepsCaseInsensitiveObjectFields(t *testing.T) {
 }
 
 func BenchmarkTaggedWidgetJSON(b *testing.B) {
-	data := []byte(`{"type":"note","description":"Example","text":"Text","markupType":"plain"}`)
+	benchmarkTaggedWidget(b, "Text")
+}
+
+func BenchmarkTaggedWidgetJSONLarge(b *testing.B) {
+	benchmarkTaggedWidget(b, strings.Repeat("x", 64<<10))
+}
+
+func benchmarkTaggedWidget(b *testing.B, text string) {
+	b.Helper()
+	data := []byte(`{"type":"note","description":"Example","text":"` + text + `","markupType":"plain"}`)
 	b.ReportAllocs()
 	var value typed.CreateDashboardWidgetRequestBody
 	for b.Loop() {
@@ -253,7 +283,7 @@ func BenchmarkTaggedWidgetJSON(b *testing.B) {
 			b.Fatal(err)
 		}
 	}
-	if value.CreateDashboardWidgetNote == nil || value.CreateDashboardWidgetNote.Type != "note" || value.CreateDashboardWidgetNote.Text != "Text" {
+	if value.CreateDashboardWidgetNote == nil || value.CreateDashboardWidgetNote.Type != "note" || value.CreateDashboardWidgetNote.Text != text {
 		b.Fatalf("tagged widget changed: %+v", value)
 	}
 }
@@ -346,5 +376,41 @@ func TestRawUnionArmRequiresObject(t *testing.T) {
 				t.Errorf("%T encoded %s as an object", value, got)
 			}
 		}
+	}
+}
+
+func TestNestedUnionWireShapes(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		value   json.Unmarshaler
+		valid   []string
+		invalid string
+	}{
+		{"team access", new(typed.EntityFieldsTeamAccess), []string{`false`, `"team"`}, `0`},
+		{"followers", new(typed.UpdateEntityFieldsFollowers), []string{`{"set":[],"add":"member","remove":["other"]}`}, `{"set":[false]}`},
+		{"sprint", new(typed.UpdateIssueRequestBodySprint), []string{`{"add":"one","remove":{"id":9007199254740993}}`, `{"add":["two",{"id":"three"}]}`}, `{"add":[true]}`},
+		{"webhook", new(typed.TriggerAction), []string{
+			`{"type":"Webhook","authContext":{"type":"basic","login":"fixture"},"body":""}`,
+			`{"type":"Webhook","authContext":{"type":"oauth","headerName":"X-Fixture"},"body":{"id":9007199254740993,"flag":false}}`,
+			`{"type":"Webhook","authContext":{"type":"noauth"}}`,
+		}, `{"type":"Webhook","authContext":{"type":"unknown"}}`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			for _, input := range test.valid {
+				if err := json.Unmarshal([]byte(input), test.value); err != nil {
+					t.Fatal(err)
+				}
+				got := mustRequestJSON(t, test.value)
+				if !reflect.DeepEqual(decodeRequestJSON(t, got), decodeRequestJSON(t, []byte(input))) {
+					t.Fatalf("changed JSON shape: %s -> %s", input, got)
+				}
+				if err := json.Unmarshal([]byte(test.invalid), test.value); err == nil {
+					t.Fatalf("accepted %s", test.invalid)
+				}
+				if after := mustRequestJSON(t, test.value); !bytes.Equal(got, after) {
+					t.Fatalf("failed decode mutated value: %s -> %s", got, after)
+				}
+			}
+		})
 	}
 }

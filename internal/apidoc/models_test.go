@@ -402,3 +402,30 @@ func changeModelHeader(m *apidoc.Models, key string) {
 		}
 	}
 }
+
+func TestUntaggedObjectUnionNeedsDistinctKeys(t *testing.T) {
+	for _, test := range []struct {
+		name        string
+		left, right []string
+		valid       bool
+	}{
+		{"missing", nil, nil, false},
+		{"same set", []string{"a", "b"}, []string{"b", "a"}, false},
+		{"duplicate weight", []string{"a", "a"}, []string{"b"}, false},
+		{"distinct", []string{"a", "b"}, []string{"b", "c"}, true},
+		{"empty never wins", nil, []string{"b"}, false},
+		{"subset", []string{"a"}, []string{"a", "b"}, false},
+		{"superset", []string{"a", "b"}, []string{"a"}, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			model := apidoc.ModelType{Name: "Choice", Kind: "union", Variants: []apidoc.ModelVariant{
+				{Name: "Left", Type: "json.RawMessage", JSONKind: "object", Keys: test.left},
+				{Name: "Right", Type: "json.RawMessage", JSONKind: "object", Keys: test.right},
+			}}
+			err := apidoc.ValidateModels(apidoc.Models{Version: 1, Types: []apidoc.ModelType{model}}, apidoc.Catalog{})
+			if (err == nil) != test.valid {
+				t.Fatalf("valid=%t, got %v", test.valid, err)
+			}
+		})
+	}
+}
