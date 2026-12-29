@@ -42,14 +42,22 @@ func TestOfficialResponseExamples(t *testing.T) {
 				if status == 0 {
 					status = 200
 				}
-				body := &responseBody{Reader: strings.NewReader(string(example.Value))}
+				payload := example.Value
+				// The action table includes a fragment, nested under steps in a full response.
+				if strings.Contains(example.Section, "{#action-response}") {
+					payload = json.RawMessage(`{"steps":[{"actions":[` + string(payload) + `]}]}`)
+					if operations[0].Name == "ListWorkflows" {
+						payload = json.RawMessage("[" + string(payload) + "]")
+					}
+				}
+				body := &responseBody{Reader: strings.NewReader(string(payload))}
 				client, _ := fixtureClient(t, status, body)
 				result, err := invokeResponseMethod(t, client, operations[0].Name)
 				if err != nil {
 					t.Fatalf("%s:%d: %v", document.Path, example.Line, err)
 				}
 				data := responseData(t, result, status)
-				assertResponseValues(t, example.Value, data)
+				assertResponseValues(t, payload, data)
 			})
 		}
 	}

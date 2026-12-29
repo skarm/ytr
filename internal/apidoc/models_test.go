@@ -50,6 +50,22 @@ func TestModelValidationRejectsSemanticCorruption(t *testing.T) {
 		{"alias loses custom codec", func(m *apidoc.Models) {
 			m.Types = append(m.Types, apidoc.ModelType{Name: "AliasOfNumber", Kind: "alias", Target: "json.Number"})
 		}},
+		{"scalar alternate", func(m *apidoc.Models) {
+			for i := range m.Types {
+				if alt := m.Types[i].Alternate; alt != nil {
+					alt.Type = "string"
+					return
+				}
+			}
+		}},
+		{"conflicting alternate", func(m *apidoc.Models) {
+			for i := range m.Types {
+				if alt := m.Types[i].Alternate; alt != nil {
+					alt.Name = alt.Field
+					return
+				}
+			}
+		}},
 		{"unknown kind", func(m *apidoc.Models) { m.Types[0].Kind = "anything" }},
 		{"duplicate type", func(m *apidoc.Models) { m.Types = append(m.Types, m.Types[0]) }},
 		{"reserved type", func(m *apidoc.Models) { m.Types[0].Name = "Optional" }},

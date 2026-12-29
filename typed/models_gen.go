@@ -4,6 +4,7 @@ package typed
 
 import (
 	"encoding/json"
+	"errors"
 
 	"github.com/skarm/ytr"
 )
@@ -1886,8 +1887,9 @@ type DeleteIssueCommentRequest struct {
 
 // DeleteIssueExternalLinkRequest is defined by api/issues/delete-external-link.md.
 type DeleteIssueExternalLinkRequest struct {
-	IssueID string
-	LinkID  string
+	IssueID  string
+	LinkID   string
+	Backlink *bool
 }
 
 // DeleteIssueLinkRequest is defined by api/issues/delete-link-issue.md.
@@ -2585,6 +2587,7 @@ type Field struct {
 	Type            string                `json:"type,omitempty"`
 	SuggestProvider *FieldSuggestProvider `json:"suggestProvider,omitempty"`
 	Queue           *FieldQueue           `json:"queue,omitempty"`
+	Hidden          bool                  `json:"hidden,omitempty"`
 }
 
 // FieldCategory is defined by https://yandex.ru/support/tracker/ru/api/issues/create-issue-field-category.md#answer.
@@ -3068,6 +3071,7 @@ type GetWidgetRequest struct {
 // GetWorkflowRequest is defined by api/queues/workflows/get-workflow.md.
 type GetWorkflowRequest struct {
 	WorkflowID string
+	Localized  *bool
 }
 
 // GroupRef is defined by https://yandex.ru/support/tracker/ru/api/entities/get-permissions.md#groups.
@@ -4303,6 +4307,7 @@ type ListEntityLinksRequest struct {
 
 // ListFieldsRequest is defined by api/issues/get-global-fields.md.
 type ListFieldsRequest struct {
+	IncludeHidden *bool
 }
 
 // ListIssueAttachmentsRequest is defined by api/issues/get-attachments-list.md.
@@ -4319,6 +4324,7 @@ type ListIssueCommentsRequest struct {
 // ListIssueExternalLinksRequest is defined by api/issues/get-external-links.md.
 type ListIssueExternalLinksRequest struct {
 	IssueID string
+	Origin  *string
 }
 
 // ListIssueLinksPageRequest is defined by api/issues/get-links-paginate.md.
@@ -4364,7 +4370,8 @@ type ListIssueWorklogsRequest struct {
 
 // ListLocalFieldsRequest is defined by api/queues/get-local-fields.md.
 type ListLocalFieldsRequest struct {
-	QueueID string
+	QueueID       string
+	IncludeHidden *bool
 }
 
 // ListMacrosRequest is defined by api/get-macroses.md.
@@ -4416,8 +4423,10 @@ type ListQueueWorkflowsRequest struct {
 
 // ListQueuesRequest is defined by api/queues/get-queues.md.
 type ListQueuesRequest struct {
-	Expand  *string
-	PerPage *int64
+	Expand         *string
+	PerPage        *int64
+	IncludeDeleted *bool
+	Workflow       *string
 }
 
 // ListResolutionsRequest is defined by api/admin/get-resolutions.md.
@@ -4469,6 +4478,7 @@ type ListUsersRequest struct {
 
 // ListWorkflowsRequest is defined by api/queues/workflows/get-workflows.md.
 type ListWorkflowsRequest struct {
+	Localized *bool
 }
 
 // ListWorklogsRequest is defined by api/issues/get-worklog.md.
@@ -4790,6 +4800,8 @@ type Queue struct {
 	DenyTrackerAutolink                 bool                         `json:"denyTrackerAutolink,omitempty"`
 	UseComponentPermissionsIntersection bool                         `json:"useComponentPermissionsIntersection,omitempty"`
 	UseLastSignature                    bool                         `json:"useLastSignature,omitempty"`
+	Deleted                             bool                         `json:"deleted,omitempty"`
+	Projects                            []*ResourceRef               `json:"projects,omitempty"`
 }
 
 // QueueDefaultPriority is defined by https://yandex.ru/support/tracker/ru/api/queues/create-queue.md#answer.
@@ -5791,6 +5803,11 @@ type TriggerCondition struct {
 	TriggerConditionFieldEqualsString              *TriggerConditionFieldEqualsString              `json:"-"`
 	TriggerConditionOr                             *TriggerConditionOr                             `json:"-"`
 	TriggerConditionAnd                            *TriggerConditionAnd                            `json:"-"`
+	TriggerConditionCommentAuthorInGroups          *TriggerConditionCommentAuthorInGroups          `json:"-"`
+	TriggerConditionCommentAuthorNotInGroups       *TriggerConditionCommentAuthorNotInGroups       `json:"-"`
+	TriggerConditionCommentAuthorContainsAll       *TriggerConditionCommentAuthorContainsAll       `json:"-"`
+	TriggerConditionCommentAuthorContainsAny       *TriggerConditionCommentAuthorContainsAny       `json:"-"`
+	TriggerConditionCommentAuthorContainsNone      *TriggerConditionCommentAuthorContainsNone      `json:"-"`
 }
 
 func (v TriggerCondition) MarshalJSON() ([]byte, error) {
@@ -5848,6 +5865,11 @@ func (v TriggerCondition) MarshalJSON() ([]byte, error) {
 		{Value: v.TriggerConditionFieldEqualsString, Kind: "object", Tags: []string{"FieldEqualsString"}, Keys: []string{"type", "field", "value", "ignoreCase"}},
 		{Value: v.TriggerConditionOr, Kind: "object", Tags: []string{"Or"}, Keys: []string{"type", "conditions"}},
 		{Value: v.TriggerConditionAnd, Kind: "object", Tags: []string{"And"}, Keys: []string{"type", "conditions"}},
+		{Value: v.TriggerConditionCommentAuthorInGroups, Kind: "object", Tags: []string{"CommentAuthorInGroups"}, Keys: []string{"type"}},
+		{Value: v.TriggerConditionCommentAuthorNotInGroups, Kind: "object", Tags: []string{"CommentAuthorNotInGroups"}, Keys: []string{"type"}},
+		{Value: v.TriggerConditionCommentAuthorContainsAll, Kind: "object", Tags: []string{"CommentAuthorContainsAll"}, Keys: []string{"type"}},
+		{Value: v.TriggerConditionCommentAuthorContainsAny, Kind: "object", Tags: []string{"CommentAuthorContainsAny"}, Keys: []string{"type"}},
+		{Value: v.TriggerConditionCommentAuthorContainsNone, Kind: "object", Tags: []string{"CommentAuthorContainsNone"}, Keys: []string{"type"}},
 	})
 }
 func (v *TriggerCondition) UnmarshalJSON(data []byte) error {
@@ -5906,6 +5928,11 @@ func (v *TriggerCondition) UnmarshalJSON(data []byte) error {
 		{Value: &next.TriggerConditionFieldEqualsString, Kind: "object", Tags: []string{"FieldEqualsString"}, Keys: []string{"type", "field", "value", "ignoreCase"}},
 		{Value: &next.TriggerConditionOr, Kind: "object", Tags: []string{"Or"}, Keys: []string{"type", "conditions"}},
 		{Value: &next.TriggerConditionAnd, Kind: "object", Tags: []string{"And"}, Keys: []string{"type", "conditions"}},
+		{Value: &next.TriggerConditionCommentAuthorInGroups, Kind: "object", Tags: []string{"CommentAuthorInGroups"}, Keys: []string{"type"}},
+		{Value: &next.TriggerConditionCommentAuthorNotInGroups, Kind: "object", Tags: []string{"CommentAuthorNotInGroups"}, Keys: []string{"type"}},
+		{Value: &next.TriggerConditionCommentAuthorContainsAll, Kind: "object", Tags: []string{"CommentAuthorContainsAll"}, Keys: []string{"type"}},
+		{Value: &next.TriggerConditionCommentAuthorContainsAny, Kind: "object", Tags: []string{"CommentAuthorContainsAny"}, Keys: []string{"type"}},
+		{Value: &next.TriggerConditionCommentAuthorContainsNone, Kind: "object", Tags: []string{"CommentAuthorContainsNone"}, Keys: []string{"type"}},
 	})
 	if err == nil {
 		*v = next
@@ -5970,12 +5997,86 @@ type TriggerConditionCommentAnyMatchCondition struct {
 type TriggerConditionCommentAuthor struct {
 	Type string           `json:"type"`
 	User Optional[string] `json:"user,omitzero"`
+	// UserReference is the alternative representation of User.
+	UserReference *QueueUserInput `json:"-"`
+}
+
+func (v TriggerConditionCommentAuthor) MarshalJSON() ([]byte, error) {
+	type plain TriggerConditionCommentAuthor
+	if v.UserReference == nil {
+		return json.Marshal(plain(v))
+	}
+	if v.User.IsSet() {
+		return nil, errors.New("ytr/typed: conflicting representations of TriggerConditionCommentAuthor.User")
+	}
+	return json.Marshal(struct {
+		plain
+		Value *QueueUserInput `json:"user"`
+	}{plain(v), v.UserReference})
+}
+func (v *TriggerConditionCommentAuthor) UnmarshalJSON(data []byte) error {
+	type plain TriggerConditionCommentAuthor
+	var wire struct {
+		plain
+		Value json.RawMessage `json:"user"`
+	}
+	if err := json.Unmarshal(data, &wire); err != nil {
+		return err
+	}
+	if len(wire.Value) > 0 {
+		var dst any = &wire.plain.User
+		if wire.Value[0] != '"' && wire.Value[0] != 'n' {
+			dst = &wire.plain.UserReference
+		}
+		if err := decodeValueJSON(wire.Value, dst); err != nil {
+			return err
+		}
+	}
+	*v = TriggerConditionCommentAuthor(wire.plain)
+	return nil
 }
 
 // TriggerConditionCommentAuthorNot is defined by api/queues/change-trigger-conditions.md.
 type TriggerConditionCommentAuthorNot struct {
 	Type string           `json:"type"`
 	User Optional[string] `json:"user,omitzero"`
+	// UserReference is the alternative representation of User.
+	UserReference *QueueUserInput `json:"-"`
+}
+
+func (v TriggerConditionCommentAuthorNot) MarshalJSON() ([]byte, error) {
+	type plain TriggerConditionCommentAuthorNot
+	if v.UserReference == nil {
+		return json.Marshal(plain(v))
+	}
+	if v.User.IsSet() {
+		return nil, errors.New("ytr/typed: conflicting representations of TriggerConditionCommentAuthorNot.User")
+	}
+	return json.Marshal(struct {
+		plain
+		Value *QueueUserInput `json:"user"`
+	}{plain(v), v.UserReference})
+}
+func (v *TriggerConditionCommentAuthorNot) UnmarshalJSON(data []byte) error {
+	type plain TriggerConditionCommentAuthorNot
+	var wire struct {
+		plain
+		Value json.RawMessage `json:"user"`
+	}
+	if err := json.Unmarshal(data, &wire); err != nil {
+		return err
+	}
+	if len(wire.Value) > 0 {
+		var dst any = &wire.plain.User
+		if wire.Value[0] != '"' && wire.Value[0] != 'n' {
+			dst = &wire.plain.UserReference
+		}
+		if err := decodeValueJSON(wire.Value, dst); err != nil {
+			return err
+		}
+	}
+	*v = TriggerConditionCommentAuthorNot(wire.plain)
+	return nil
 }
 
 // TriggerConditionCommentFullyMatchCondition is defined by api/queues/change-trigger-conditions.md.
@@ -6278,15 +6379,23 @@ type TriggerConditionUserNotInGroups struct {
 type TriggerConditionsItem struct {
 	Type       string                                 `json:"type,omitempty"`
 	Conditions []*TriggerConditionsItemConditionsItem `json:"conditions,omitempty"`
+	User       *UserRef                               `json:"user,omitempty"`
+	Groups     *[]ResourceRef                         `json:"groups,omitempty"`
+	Authors    *[]UserRef                             `json:"authors,omitempty"`
+	Subtype    string                                 `json:"subtype,omitempty"`
 }
 
 // TriggerConditionsItemConditionsItem describes a documented Tracker value.
 type TriggerConditionsItemConditionsItem struct {
-	Type          string `json:"type,omitempty"`
-	Word          string `json:"word,omitempty"`
-	IgnoreCase    bool   `json:"ignoreCase,omitempty"`
-	RemoveMarkup  bool   `json:"removeMarkup,omitempty"`
-	NoMatchBefore bool   `json:"noMatchBefore,omitempty"`
+	Type          string         `json:"type,omitempty"`
+	Word          string         `json:"word,omitempty"`
+	IgnoreCase    bool           `json:"ignoreCase,omitempty"`
+	RemoveMarkup  bool           `json:"removeMarkup,omitempty"`
+	NoMatchBefore bool           `json:"noMatchBefore,omitempty"`
+	User          *UserRef       `json:"user,omitempty"`
+	Groups        *[]ResourceRef `json:"groups,omitempty"`
+	Authors       *[]UserRef     `json:"authors,omitempty"`
+	Subtype       string         `json:"subtype,omitempty"`
 }
 
 // TriggerID describes a documented Tracker value.
@@ -7545,13 +7654,16 @@ type UpdateWorkflowActionRequest struct {
 
 // UpdateWorkflowActionRequestBody is defined by api/queues/workflows/patch-workflow-action.md.
 type UpdateWorkflowActionRequestBody struct {
-	ID          Optional[string]                         `json:"id,omitzero"`
-	Name        Optional[map[string]string]              `json:"name,omitzero"`
-	Description Optional[map[string]string]              `json:"description,omitzero"`
-	Target      Optional[CreateWorkflowRequestBodyQueue] `json:"target,omitzero"`
-	Screen      Optional[json.RawMessage]                `json:"screen,omitzero"`
-	Conditions  Optional[[]json.RawMessage]              `json:"conditions,omitzero"`
-	Functions   Optional[[]json.RawMessage]              `json:"functions,omitzero"`
+	ID            Optional[string]                         `json:"id,omitzero"`
+	Name          Optional[map[string]string]              `json:"name,omitzero"`
+	Description   Optional[map[string]string]              `json:"description,omitzero"`
+	Target        Optional[CreateWorkflowRequestBodyQueue] `json:"target,omitzero"`
+	Screen        Optional[json.RawMessage]                `json:"screen,omitzero"`
+	Conditions    Optional[[]json.RawMessage]              `json:"conditions,omitzero"`
+	Functions     Optional[[]json.RawMessage]              `json:"functions,omitzero"`
+	PostFunctions Optional[[]json.RawMessage]              `json:"postFunctions,omitzero"`
+	ActionCoords  Optional[WorkflowActionCoords]           `json:"actionCoords,omitzero"`
+	ShortID       Optional[int64]                          `json:"shortId,omitzero"`
 }
 
 // UpdateWorkflowRequest is defined by api/queues/workflows/patch-workflow.md.
@@ -7607,6 +7719,8 @@ type User struct {
 	WelcomeMailSent      bool              `json:"welcomeMailSent,omitempty"`
 	Groups               []*UserGroupsItem `json:"groups,omitempty"`
 	Sources              UserSources       `json:"sources,omitempty"`
+	Admin                bool              `json:"admin,omitempty"`
+	OrganizationInfo     *OrganizationInfo `json:"organizationInfo,omitempty"`
 }
 
 // UserGroupsItem describes a documented Tracker value.
@@ -7997,30 +8111,34 @@ type WidgetStatusColor struct {
 
 // Workflow is defined by https://yandex.ru/support/tracker/ru/api/queues/workflows/post-workflow.md#answer.
 type Workflow struct {
-	Self          string                 `json:"self,omitempty"`
-	ID            string                 `json:"id,omitempty"`
-	Name          string                 `json:"name,omitempty"`
-	Version       json.Number            `json:"version,omitempty"`
-	Steps         []*WorkflowStepsItem   `json:"steps,omitempty"`
-	InitialAction *WorkflowInitialAction `json:"initialAction,omitempty"`
-	Queue         *WorkflowQueue         `json:"queue,omitempty"`
-	Created       string                 `json:"created,omitempty"`
-	Updated       string                 `json:"updated,omitempty"`
-	CreatedBy     *WorkflowCreatedBy     `json:"createdBy,omitempty"`
-	UpdatedBy     *WorkflowUpdatedBy     `json:"updatedBy,omitempty"`
-	Deleted       bool                   `json:"deleted,omitempty"`
-	Type          string                 `json:"type,omitempty"`
+	Self             string                 `json:"self,omitempty"`
+	ID               string                 `json:"id,omitempty"`
+	Name             string                 `json:"name,omitempty"`
+	Version          json.Number            `json:"version,omitempty"`
+	Steps            []*WorkflowStepsItem   `json:"steps,omitempty"`
+	InitialAction    *WorkflowInitialAction `json:"initialAction,omitempty"`
+	Queue            *WorkflowQueue         `json:"queue,omitempty"`
+	Created          string                 `json:"created,omitempty"`
+	Updated          string                 `json:"updated,omitempty"`
+	CreatedBy        *WorkflowCreatedBy     `json:"createdBy,omitempty"`
+	UpdatedBy        *WorkflowUpdatedBy     `json:"updatedBy,omitempty"`
+	Deleted          bool                   `json:"deleted,omitempty"`
+	Type             string                 `json:"type,omitempty"`
+	FullLocalization map[string]string      `json:"fullLocalization,omitempty"`
 }
 
 // WorkflowActionInput is defined by api/queues/workflows/post-workflow.md#action-fields.
 type WorkflowActionInput struct {
-	ID          Optional[string]            `json:"id,omitzero"`
-	Name        map[string]string           `json:"name"`
-	Description Optional[map[string]string] `json:"description,omitzero"`
-	Target      WorkflowActionInputTarget   `json:"target"`
-	Screen      Optional[json.RawMessage]   `json:"screen,omitzero"`
-	Conditions  Optional[[]json.RawMessage] `json:"conditions,omitzero"`
-	Functions   Optional[[]json.RawMessage] `json:"functions,omitzero"`
+	ID            Optional[string]               `json:"id,omitzero"`
+	Name          map[string]string              `json:"name"`
+	Description   Optional[map[string]string]    `json:"description,omitzero"`
+	Target        WorkflowActionInputTarget      `json:"target"`
+	Screen        Optional[json.RawMessage]      `json:"screen,omitzero"`
+	Conditions    Optional[[]json.RawMessage]    `json:"conditions,omitzero"`
+	Functions     Optional[[]json.RawMessage]    `json:"functions,omitzero"`
+	PostFunctions Optional[[]json.RawMessage]    `json:"postFunctions,omitzero"`
+	ActionCoords  Optional[WorkflowActionCoords] `json:"actionCoords,omitzero"`
+	ShortID       Optional[int64]                `json:"shortId,omitzero"`
 }
 
 // WorkflowActionInputTarget describes a documented Tracker value.
@@ -8061,9 +8179,52 @@ type WorkflowCreatedBy struct {
 
 // WorkflowInitialAction is defined by https://yandex.ru/support/tracker/ru/api/queues/workflows/post-workflow.md#answer.
 type WorkflowInitialAction struct {
-	ID     string                       `json:"id,omitempty"`
-	Name   string                       `json:"name,omitempty"`
-	Target *WorkflowInitialActionTarget `json:"target,omitempty"`
+	ID            string                       `json:"id,omitempty"`
+	Name          string                       `json:"name,omitempty"`
+	Target        *WorkflowInitialActionTarget `json:"target,omitempty"`
+	Description   string                       `json:"description,omitempty"`
+	Screen        *ResourceRef                 `json:"screen,omitempty"`
+	Conditions    *[]WorkflowCondition         `json:"conditions,omitempty"`
+	PostFunctions *[]WorkflowPostFunction      `json:"postFunctions,omitempty"`
+	ActionCoords  *WorkflowActionCoords        `json:"actionCoords,omitempty"`
+	ShortID       int64                        `json:"shortId,omitempty"`
+	// NameTranslations is the alternative representation of Name.
+	NameTranslations *map[string]string `json:"-"`
+}
+
+func (v WorkflowInitialAction) MarshalJSON() ([]byte, error) {
+	type plain WorkflowInitialAction
+	if v.NameTranslations == nil {
+		return json.Marshal(plain(v))
+	}
+	if v.Name != "" {
+		return nil, errors.New("ytr/typed: conflicting representations of WorkflowInitialAction.Name")
+	}
+	return json.Marshal(struct {
+		plain
+		Value *map[string]string `json:"name"`
+	}{plain(v), v.NameTranslations})
+}
+func (v *WorkflowInitialAction) UnmarshalJSON(data []byte) error {
+	type plain WorkflowInitialAction
+	var wire struct {
+		plain
+		Value json.RawMessage `json:"name"`
+	}
+	if err := json.Unmarshal(data, &wire); err != nil {
+		return err
+	}
+	if len(wire.Value) > 0 {
+		var dst any = &wire.plain.Name
+		if wire.Value[0] != '"' && wire.Value[0] != 'n' {
+			dst = &wire.plain.NameTranslations
+		}
+		if err := decodeValueJSON(wire.Value, dst); err != nil {
+			return err
+		}
+	}
+	*v = WorkflowInitialAction(wire.plain)
+	return nil
 }
 
 // WorkflowInitialActionTarget describes a documented Tracker value.
@@ -8084,24 +8245,74 @@ type WorkflowQueue struct {
 
 // WorkflowStepInput is defined by api/queues/workflows/post-workflow.md#step-fields.
 type WorkflowStepInput struct {
-	Status      WorkflowActionInputTarget       `json:"status"`
-	Description Optional[map[string]string]     `json:"description,omitzero"`
-	Actions     Optional[[]WorkflowActionInput] `json:"actions,omitzero"`
-	MetaAction  Optional[WorkflowActionInput]   `json:"metaAction,omitzero"`
-	StatusType  Optional[string]                `json:"statusType,omitzero"`
+	Status              WorkflowActionInputTarget       `json:"status"`
+	Description         Optional[map[string]string]     `json:"description,omitzero"`
+	Actions             Optional[[]WorkflowActionInput] `json:"actions,omitzero"`
+	MetaAction          Optional[WorkflowActionInput]   `json:"metaAction,omitzero"`
+	StatusType          Optional[string]                `json:"statusType,omitzero"`
+	StepCoords          Optional[WorkflowStepCoords]    `json:"stepCoords,omitzero"`
+	AfterCommentCreated Optional[[]json.RawMessage]     `json:"afterCommentCreated,omitzero"`
 }
 
 // WorkflowStepsItem describes a documented Tracker value.
 type WorkflowStepsItem struct {
-	Status  *WorkflowStepsItemStatus        `json:"status,omitempty"`
-	Actions []*WorkflowStepsItemActionsItem `json:"actions,omitempty"`
+	Status              *WorkflowStepsItemStatus        `json:"status,omitempty"`
+	Actions             []*WorkflowStepsItemActionsItem `json:"actions,omitempty"`
+	Description         string                          `json:"description,omitempty"`
+	AfterCommentCreated []WorkflowCommentFunction       `json:"afterCommentCreated,omitempty"`
+	MetaAction          *WorkflowStepsItemActionsItem   `json:"metaAction,omitempty"`
+	StatusType          string                          `json:"statusType,omitempty"`
+	StepCoords          *WorkflowStepCoords             `json:"stepCoords,omitempty"`
 }
 
 // WorkflowStepsItemActionsItem describes a documented Tracker value.
 type WorkflowStepsItemActionsItem struct {
-	ID     string                              `json:"id,omitempty"`
-	Name   string                              `json:"name,omitempty"`
-	Target *WorkflowStepsItemActionsItemTarget `json:"target,omitempty"`
+	ID            string                              `json:"id,omitempty"`
+	Name          string                              `json:"name,omitempty"`
+	Target        *WorkflowStepsItemActionsItemTarget `json:"target,omitempty"`
+	Description   string                              `json:"description,omitempty"`
+	Screen        *ResourceRef                        `json:"screen,omitempty"`
+	Conditions    *[]WorkflowCondition                `json:"conditions,omitempty"`
+	PostFunctions *[]WorkflowPostFunction             `json:"postFunctions,omitempty"`
+	ActionCoords  *WorkflowActionCoords               `json:"actionCoords,omitempty"`
+	ShortID       int64                               `json:"shortId,omitempty"`
+	// NameTranslations is the alternative representation of Name.
+	NameTranslations *map[string]string `json:"-"`
+}
+
+func (v WorkflowStepsItemActionsItem) MarshalJSON() ([]byte, error) {
+	type plain WorkflowStepsItemActionsItem
+	if v.NameTranslations == nil {
+		return json.Marshal(plain(v))
+	}
+	if v.Name != "" {
+		return nil, errors.New("ytr/typed: conflicting representations of WorkflowStepsItemActionsItem.Name")
+	}
+	return json.Marshal(struct {
+		plain
+		Value *map[string]string `json:"name"`
+	}{plain(v), v.NameTranslations})
+}
+func (v *WorkflowStepsItemActionsItem) UnmarshalJSON(data []byte) error {
+	type plain WorkflowStepsItemActionsItem
+	var wire struct {
+		plain
+		Value json.RawMessage `json:"name"`
+	}
+	if err := json.Unmarshal(data, &wire); err != nil {
+		return err
+	}
+	if len(wire.Value) > 0 {
+		var dst any = &wire.plain.Name
+		if wire.Value[0] != '"' && wire.Value[0] != 'n' {
+			dst = &wire.plain.NameTranslations
+		}
+		if err := decodeValueJSON(wire.Value, dst); err != nil {
+			return err
+		}
+	}
+	*v = WorkflowStepsItemActionsItem(wire.plain)
+	return nil
 }
 
 // WorkflowStepsItemActionsItemTarget describes a documented Tracker value.
@@ -8168,4 +8379,470 @@ type WorklogUpdatedBy struct {
 	Display     string      `json:"display,omitempty"`
 	CloudUID    string      `json:"cloudUid,omitempty"`
 	PassportUID json.Number `json:"passportUid,omitempty"`
+}
+
+// QueueUserInputObject describes a documented Tracker value.
+type QueueUserInputObject struct {
+	TrackerUID  Optional[int64]          `json:"trackerUid,omitzero"`
+	CloudUID    Optional[string]         `json:"cloudUid,omitzero"`
+	PassportUID Optional[int64]          `json:"passportUid,omitzero"`
+	Login       Optional[string]         `json:"login,omitzero"`
+	ID          Optional[StringOrNumber] `json:"id,omitzero"`
+	UID         Optional[int64]          `json:"uid,omitzero"`
+}
+
+// QueueUserInput describes a documented Tracker value.
+type QueueUserInput struct {
+	String *string               `json:"-"`
+	Number *json.Number          `json:"-"`
+	Object *QueueUserInputObject `json:"-"`
+}
+
+func (v QueueUserInput) MarshalJSON() ([]byte, error) {
+	return marshalUnion("", []unionChoice{
+		{Value: v.String, Kind: "string", Tags: []string{}, Keys: []string{}},
+		{Value: v.Number, Kind: "number", Tags: []string{}, Keys: []string{}},
+		{Value: v.Object, Kind: "object", Tags: []string{}, Keys: []string{}},
+	})
+}
+func (v *QueueUserInput) UnmarshalJSON(data []byte) error {
+	var next QueueUserInput
+	err := unmarshalUnion(data, "", []unionChoice{
+		{Value: &next.String, Kind: "string", Tags: []string{}, Keys: []string{}},
+		{Value: &next.Number, Kind: "number", Tags: []string{}, Keys: []string{}},
+		{Value: &next.Object, Kind: "object", Tags: []string{}, Keys: []string{}},
+	})
+	if err == nil {
+		*v = next
+	}
+	return err
+}
+
+// QueueGroupInputObject describes a documented Tracker value.
+type QueueGroupInputObject struct {
+	ID  Optional[int64]  `json:"id,omitzero"`
+	URL Optional[string] `json:"url,omitzero"`
+}
+
+// QueueGroupInput describes a documented Tracker value.
+type QueueGroupInput struct {
+	String *string                `json:"-"`
+	Number *json.Number           `json:"-"`
+	Object *QueueGroupInputObject `json:"-"`
+}
+
+func (v QueueGroupInput) MarshalJSON() ([]byte, error) {
+	return marshalUnion("", []unionChoice{
+		{Value: v.String, Kind: "string", Tags: []string{}, Keys: []string{}},
+		{Value: v.Number, Kind: "number", Tags: []string{}, Keys: []string{}},
+		{Value: v.Object, Kind: "object", Tags: []string{}, Keys: []string{}},
+	})
+}
+func (v *QueueGroupInput) UnmarshalJSON(data []byte) error {
+	var next QueueGroupInput
+	err := unmarshalUnion(data, "", []unionChoice{
+		{Value: &next.String, Kind: "string", Tags: []string{}, Keys: []string{}},
+		{Value: &next.Number, Kind: "number", Tags: []string{}, Keys: []string{}},
+		{Value: &next.Object, Kind: "object", Tags: []string{}, Keys: []string{}},
+	})
+	if err == nil {
+		*v = next
+	}
+	return err
+}
+
+// QueueCatalogInputObject describes a documented Tracker value.
+type QueueCatalogInputObject struct {
+	ID   Optional[int64]  `json:"id,omitzero"`
+	Key  Optional[string] `json:"key,omitzero"`
+	Name Optional[string] `json:"name,omitzero"`
+}
+
+// QueueCatalogInput describes a documented Tracker value.
+type QueueCatalogInput struct {
+	String *string                  `json:"-"`
+	Number *json.Number             `json:"-"`
+	Object *QueueCatalogInputObject `json:"-"`
+}
+
+func (v QueueCatalogInput) MarshalJSON() ([]byte, error) {
+	return marshalUnion("", []unionChoice{
+		{Value: v.String, Kind: "string", Tags: []string{}, Keys: []string{}},
+		{Value: v.Number, Kind: "number", Tags: []string{}, Keys: []string{}},
+		{Value: v.Object, Kind: "object", Tags: []string{}, Keys: []string{}},
+	})
+}
+func (v *QueueCatalogInput) UnmarshalJSON(data []byte) error {
+	var next QueueCatalogInput
+	err := unmarshalUnion(data, "", []unionChoice{
+		{Value: &next.String, Kind: "string", Tags: []string{}, Keys: []string{}},
+		{Value: &next.Number, Kind: "number", Tags: []string{}, Keys: []string{}},
+		{Value: &next.Object, Kind: "object", Tags: []string{}, Keys: []string{}},
+	})
+	if err == nil {
+		*v = next
+	}
+	return err
+}
+
+// SearchQueuesRequestBody is defined by api/queues/search-queues.md.
+type SearchQueuesRequestBody struct {
+	ID                                  Optional[[]int64]             `json:"id,omitzero"`
+	Project                             Optional[[]int64]             `json:"project,omitzero"`
+	Key                                 Optional[[]string]            `json:"key,omitzero"`
+	Name                                Optional[[]string]            `json:"name,omitzero"`
+	Lead                                Optional[[]QueueUserInput]    `json:"lead,omitzero"`
+	DefaultType                         Optional[[]QueueCatalogInput] `json:"defaultType,omitzero"`
+	DefaultPriority                     Optional[[]QueueCatalogInput] `json:"defaultPriority,omitzero"`
+	TeamUsers                           Optional[[]QueueUserInput]    `json:"teamUsers,omitzero"`
+	TeamGroups                          Optional[[]QueueGroupInput]   `json:"teamGroups,omitzero"`
+	Department                          Optional[[]IDInput]           `json:"department,omitzero"`
+	Service                             Optional[[]IDInput]           `json:"service,omitzero"`
+	StatusOnLink                        Optional[[]QueueCatalogInput] `json:"statusOnLink,omitzero"`
+	QueueType                           Optional[[]string]            `json:"queueType,omitzero"`
+	WorkflowActionsStyle                Optional[[]string]            `json:"workflowActionsStyle,omitzero"`
+	Fields                              Optional[[]IDInput]           `json:"fields,omitzero"`
+	NotificationFields                  Optional[[]IDInput]           `json:"notificationFields,omitzero"`
+	Workflows                           Optional[[]IDInput]           `json:"workflows,omitzero"`
+	IssueTypes                          Optional[[]QueueCatalogInput] `json:"issueTypes,omitzero"`
+	SecurityLevel                       Optional[[]string]            `json:"securityLevel,omitzero"`
+	AssignAuto                          Optional[bool]                `json:"assignAuto,omitzero"`
+	AllowExternals                      Optional[bool]                `json:"allowExternals,omitzero"`
+	AllowExternalMailing                Optional[bool]                `json:"allowExternalMailing,omitzero"`
+	DenyVoting                          Optional[bool]                `json:"denyVoting,omitzero"`
+	DenyConductorAutolink               Optional[bool]                `json:"denyConductorAutolink,omitzero"`
+	DenyTrackerAutolink                 Optional[bool]                `json:"denyTrackerAutolink,omitzero"`
+	UseComponentPermissionsIntersection Optional[bool]                `json:"useComponentPermissionsIntersection,omitzero"`
+	DisallowAPICreate                   Optional[bool]                `json:"disallowApiCreate,omitzero"`
+}
+
+// OrganizationInfo is defined by api/users/get-user-info.md.
+type OrganizationInfo struct {
+	CloudID     string `json:"cloudId,omitempty"`
+	DirectoryID string `json:"directoryId,omitempty"`
+	Domain      string `json:"domain,omitempty"`
+	Name        string `json:"name,omitempty"`
+}
+
+// MailAliasReferenceObject is defined by api/queues/post-mail-alias.md.
+type MailAliasReferenceObject struct {
+	ID       Optional[int64]  `json:"id,omitzero"`
+	Key      Optional[string] `json:"key,omitzero"`
+	Name     Optional[string] `json:"name,omitzero"`
+	ObjectID Optional[string] `json:"objectId,omitzero"`
+}
+
+// MailAliasReference is defined by api/queues/post-mail-alias.md.
+type MailAliasReference struct {
+	String *string                   `json:"-"`
+	Number *json.Number              `json:"-"`
+	Object *MailAliasReferenceObject `json:"-"`
+}
+
+func (v MailAliasReference) MarshalJSON() ([]byte, error) {
+	return marshalUnion("", []unionChoice{
+		{Value: v.String, Kind: "string", Tags: []string{}, Keys: []string{}},
+		{Value: v.Number, Kind: "number", Tags: []string{}, Keys: []string{}},
+		{Value: v.Object, Kind: "object", Tags: []string{}, Keys: []string{}},
+	})
+}
+func (v *MailAliasReference) UnmarshalJSON(data []byte) error {
+	var next MailAliasReference
+	err := unmarshalUnion(data, "", []unionChoice{
+		{Value: &next.String, Kind: "string", Tags: []string{}, Keys: []string{}},
+		{Value: &next.Number, Kind: "number", Tags: []string{}, Keys: []string{}},
+		{Value: &next.Object, Kind: "object", Tags: []string{}, Keys: []string{}},
+	})
+	if err == nil {
+		*v = next
+	}
+	return err
+}
+
+// MailSignatureInput is defined by api/queues/post-mail-alias.md.
+type MailSignatureInput struct {
+	ID          Optional[string]           `json:"id,omitzero"`
+	Name        Optional[string]           `json:"name,omitzero"`
+	Signature   Optional[string]           `json:"signature,omitzero"`
+	MarkupType  Optional[string]           `json:"markupType,omitzero"`
+	Attachments Optional[[]StringOrNumber] `json:"attachments,omitzero"`
+}
+
+// MailSignature is defined by api/queues/post-mail-alias.md.
+type MailSignature struct {
+	ID         string `json:"id,omitempty"`
+	Name       string `json:"name,omitempty"`
+	Signature  string `json:"signature,omitempty"`
+	MarkupType string `json:"markupType,omitempty"`
+}
+
+// MailFetchParams is defined by api/queues/post-mail-alias.md.
+type MailFetchParams struct {
+	Type           string           `json:"type"`
+	Server         Optional[string] `json:"server,omitzero"`
+	Port           Optional[int64]  `json:"port,omitzero"`
+	UseSSL         Optional[bool]   `json:"useSSL,omitzero"`
+	Login          Optional[string] `json:"login,omitzero"`
+	Password       Optional[string] `json:"password,omitzero"`
+	IncomingFolder Optional[string] `json:"incomingFolder,omitzero"`
+	ArchiveFolder  Optional[string] `json:"archiveFolder,omitzero"`
+}
+
+// MailFetchParameters is defined by api/queues/post-mail-alias.md.
+type MailFetchParameters struct {
+	Type           string `json:"type,omitempty"`
+	Server         string `json:"server,omitempty"`
+	Port           int64  `json:"port,omitempty"`
+	UseSSL         bool   `json:"useSSL,omitempty"`
+	Login          string `json:"login,omitempty"`
+	Password       string `json:"password,omitempty"`
+	IncomingFolder string `json:"incomingFolder,omitempty"`
+	ArchiveFolder  string `json:"archiveFolder,omitempty"`
+}
+
+// MailSendParams is defined by api/queues/post-mail-alias.md.
+type MailSendParams struct {
+	Type     string           `json:"type"`
+	Server   Optional[string] `json:"server,omitzero"`
+	Port     Optional[int64]  `json:"port,omitzero"`
+	UseSSL   Optional[bool]   `json:"useSSL,omitzero"`
+	Login    Optional[string] `json:"login,omitzero"`
+	Password Optional[string] `json:"password,omitzero"`
+}
+
+// MailSendParameters is defined by api/queues/post-mail-alias.md.
+type MailSendParameters struct {
+	Type     string `json:"type,omitempty"`
+	Server   string `json:"server,omitempty"`
+	Port     int64  `json:"port,omitempty"`
+	UseSSL   bool   `json:"useSSL,omitempty"`
+	Login    string `json:"login,omitempty"`
+	Password string `json:"password,omitempty"`
+}
+
+// CreateQueueMailAliasRequestBody is defined by api/queues/post-mail-alias.md.
+type CreateQueueMailAliasRequestBody struct {
+	Address             string                         `json:"address"`
+	IssueType           Optional[MailAliasReference]   `json:"issueType,omitzero"`
+	Components          Optional[[]MailAliasReference] `json:"components,omitzero"`
+	AllowExternal       Optional[bool]                 `json:"allowExternal,omitzero"`
+	Signatures          Optional[[]MailSignatureInput] `json:"signatures,omitzero"`
+	FetchParams         Optional[MailFetchParams]      `json:"fetchParams,omitzero"`
+	SendParams          Optional[MailSendParams]       `json:"sendParams,omitzero"`
+	ProcessMessagesFrom Optional[string]               `json:"processMessagesFrom,omitzero"`
+}
+
+// UpdateQueueMailAliasRequestBody is defined by api/queues/post-mail-alias.md.
+type UpdateQueueMailAliasRequestBody struct {
+	IssueType           Optional[MailAliasReference]   `json:"issueType,omitzero"`
+	Components          Optional[[]MailAliasReference] `json:"components,omitzero"`
+	AllowExternal       Optional[bool]                 `json:"allowExternal,omitzero"`
+	Signatures          Optional[[]MailSignatureInput] `json:"signatures,omitzero"`
+	FetchParams         Optional[MailFetchParams]      `json:"fetchParams,omitzero"`
+	SendParams          Optional[MailSendParams]       `json:"sendParams,omitzero"`
+	ProcessMessagesFrom Optional[string]               `json:"processMessagesFrom,omitzero"`
+}
+
+// QueueMailAlias is defined by api/queues/post-mail-alias.md.
+type QueueMailAlias struct {
+	Self                string               `json:"self,omitempty"`
+	ID                  string               `json:"id,omitempty"`
+	Address             string               `json:"address,omitempty"`
+	IssueType           *KeyedRef            `json:"issueType,omitempty"`
+	Components          []*ResourceRef       `json:"components,omitempty"`
+	AllowExternal       bool                 `json:"allowExternal,omitempty"`
+	Signatures          []*MailSignature     `json:"signatures,omitempty"`
+	DirectMailServers   bool                 `json:"directMailServers,omitempty"`
+	FetchParameters     *MailFetchParameters `json:"fetchParameters,omitempty"`
+	SendParameters      *MailSendParameters  `json:"sendParameters,omitempty"`
+	ProcessMessagesFrom string               `json:"processMessagesFrom,omitempty"`
+}
+
+// ValidateQueueSendMailRequestBody is defined by api/queues/validate-send-mail.md.
+type ValidateQueueSendMailRequestBody struct {
+	Type      string           `json:"type"`
+	From      string           `json:"from"`
+	Receiver  string           `json:"receiver"`
+	Alias     Optional[string] `json:"alias,omitzero"`
+	Content   Optional[string] `json:"content,omitzero"`
+	Signature Optional[string] `json:"signature,omitzero"`
+	Server    Optional[string] `json:"server,omitzero"`
+	Port      Optional[int64]  `json:"port,omitzero"`
+	UseSSL    Optional[bool]   `json:"useSSL,omitzero"`
+	Login     Optional[string] `json:"login,omitzero"`
+	Password  Optional[string] `json:"password,omitzero"`
+}
+
+// WorkflowActionCoords is defined by api/queues/workflows/post-workflow-action.md.
+type WorkflowActionCoords struct {
+	Start  int64 `json:"start"`
+	Finish int64 `json:"finish"`
+}
+
+// WorkflowStepCoords is defined by api/queues/workflows/post-workflow-action.md.
+type WorkflowStepCoords struct {
+	X int64 `json:"x"`
+	Y int64 `json:"y"`
+}
+
+// WorkflowCommentFunction is defined by api/queues/workflows/post-workflow-action.md.
+type WorkflowCommentFunction struct {
+	Type                  string `json:"type,omitempty"`
+	OnAssigneeCommentOnly bool   `json:"onAssigneeCommentOnly,omitempty"`
+	RevertAssignee        bool   `json:"revertAssignee,omitempty"`
+	ActionID              string `json:"actionId,omitempty"`
+}
+
+// WorkflowCondition is defined by api/queues/workflows/post-workflow-action.md.
+type WorkflowCondition struct {
+	Type       string              `json:"type,omitempty"`
+	Conditions []WorkflowCondition `json:"conditions,omitempty"`
+	Department *ResourceRef        `json:"department,omitempty"`
+	Field      *KeyedRef           `json:"field,omitempty"`
+	Group      *ResourceRef        `json:"group,omitempty"`
+	Queues     []KeyedRef          `json:"queues,omitempty"`
+	Users      []UserRef           `json:"users,omitempty"`
+}
+
+// WorkflowPostFunction is defined by api/queues/workflows/post-workflow-action.md.
+type WorkflowPostFunction struct {
+	Type       string          `json:"type,omitempty"`
+	Author     *UserRef        `json:"author,omitempty"`
+	Board      *ResourceRef    `json:"board,omitempty"`
+	Body       string          `json:"body,omitempty"`
+	Component  *ResourceRef    `json:"component,omitempty"`
+	Components []ResourceRef   `json:"components,omitempty"`
+	Field      *KeyedRef       `json:"field,omitempty"`
+	Fields     []KeyedRef      `json:"fields,omitempty"`
+	From       json.RawMessage `json:"from,omitempty"`
+	Group      *ResourceRef    `json:"group,omitempty"`
+	Maillists  []ResourceRef   `json:"maillists,omitempty"`
+	Resolution *KeyedRef       `json:"resolution,omitempty"`
+	Roles      []ResourceRef   `json:"roles,omitempty"`
+	SkipFilled bool            `json:"skipFilled,omitempty"`
+	Source     *KeyedRef       `json:"source,omitempty"`
+	Subject    string          `json:"subject,omitempty"`
+	Tags       []string        `json:"tags,omitempty"`
+	Target     *KeyedRef       `json:"target,omitempty"`
+	Text       string          `json:"text,omitempty"`
+	To         *KeyedRef       `json:"to,omitempty"`
+	User       *UserRef        `json:"user,omitempty"`
+	Users      []UserRef       `json:"users,omitempty"`
+}
+
+// CreateWorkflowActionRequestBody is defined by api/queues/workflows/post-workflow-action.md.
+type CreateWorkflowActionRequestBody struct {
+	Name          map[string]string              `json:"name"`
+	Target        WorkflowActionInputTarget      `json:"target"`
+	ID            Optional[string]               `json:"id,omitzero"`
+	Description   Optional[map[string]string]    `json:"description,omitzero"`
+	Screen        Optional[json.RawMessage]      `json:"screen,omitzero"`
+	Conditions    Optional[[]json.RawMessage]    `json:"conditions,omitzero"`
+	PostFunctions Optional[[]json.RawMessage]    `json:"postFunctions,omitzero"`
+	ActionCoords  Optional[WorkflowActionCoords] `json:"actionCoords,omitzero"`
+	ShortID       Optional[int64]                `json:"shortId,omitzero"`
+}
+
+// CopyWorkflowRequestBody is defined by api/queues/workflows/copy-workflow.md.
+type CopyWorkflowRequestBody struct {
+	Name Optional[string] `json:"name,omitzero"`
+}
+
+// TriggerConditionCommentAuthorInGroups is defined by api/queues/change-trigger-conditions.md.
+type TriggerConditionCommentAuthorInGroups struct {
+	Type   string            `json:"type"`
+	Groups []QueueGroupInput `json:"groups"`
+}
+
+// TriggerConditionCommentAuthorNotInGroups is defined by api/queues/change-trigger-conditions.md.
+type TriggerConditionCommentAuthorNotInGroups struct {
+	Type   string            `json:"type"`
+	Groups []QueueGroupInput `json:"groups"`
+}
+
+// TriggerConditionCommentAuthorContainsAll is defined by api/queues/change-trigger-conditions.md.
+type TriggerConditionCommentAuthorContainsAll struct {
+	Type    string           `json:"type"`
+	Authors []QueueUserInput `json:"authors"`
+}
+
+// TriggerConditionCommentAuthorContainsAny is defined by api/queues/change-trigger-conditions.md.
+type TriggerConditionCommentAuthorContainsAny struct {
+	Type    string           `json:"type"`
+	Authors []QueueUserInput `json:"authors"`
+}
+
+// TriggerConditionCommentAuthorContainsNone is defined by api/queues/change-trigger-conditions.md.
+type TriggerConditionCommentAuthorContainsNone struct {
+	Type    string           `json:"type"`
+	Authors []QueueUserInput `json:"authors"`
+}
+
+// SearchQueuesRequest is defined by api/queues/search-queues.md.
+type SearchQueuesRequest struct {
+	Body      SearchQueuesRequestBody
+	IsDeleted *bool
+	PerPage   *int64
+	From      *int64
+	Fields    []string
+	Expand    []string
+}
+
+// ListQueueMailAliasesRequest is defined by api/queues/get-mail-aliases.md.
+type ListQueueMailAliasesRequest struct {
+	QueueID string
+}
+
+// GetQueueMailAliasRequest is defined by api/queues/get-mail-alias.md.
+type GetQueueMailAliasRequest struct {
+	QueueID string
+	AliasID string
+}
+
+// CreateQueueMailAliasRequest is defined by api/queues/post-mail-alias.md.
+type CreateQueueMailAliasRequest struct {
+	QueueID string
+	Body    CreateQueueMailAliasRequestBody
+}
+
+// UpdateQueueMailAliasRequest is defined by api/queues/patch-mail-alias.md.
+type UpdateQueueMailAliasRequest struct {
+	QueueID string
+	AliasID string
+	Body    UpdateQueueMailAliasRequestBody
+}
+
+// DeleteQueueMailAliasRequest is defined by api/queues/delete-mail-alias.md.
+type DeleteQueueMailAliasRequest struct {
+	QueueID string
+	AliasID string
+}
+
+// ValidateQueueFetchMailRequest is defined by api/queues/validate-fetch-mail.md.
+type ValidateQueueFetchMailRequest struct {
+	QueueID string
+	Body    MailFetchParams
+	AliasID *string
+}
+
+// ValidateQueueSendMailRequest is defined by api/queues/validate-send-mail.md.
+type ValidateQueueSendMailRequest struct {
+	QueueID string
+	Body    ValidateQueueSendMailRequestBody
+	AliasID *string
+}
+
+// CopyWorkflowRequest is defined by api/queues/workflows/copy-workflow.md.
+type CopyWorkflowRequest struct {
+	WorkflowID string
+	Body       CopyWorkflowRequestBody
+	Queue      string
+}
+
+// CreateWorkflowActionRequest is defined by api/queues/workflows/post-workflow-action.md.
+type CreateWorkflowActionRequest struct {
+	WorkflowID string
+	StatusID   string
+	Body       CreateWorkflowActionRequestBody
+	Version    int64
 }

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": "r22057024",
+  "revision": "r22874844",
   "types": [
     {
       "name": "AddEntityChecklistItemsRequest",
@@ -8704,6 +8704,10 @@
         {
           "name": "LinkID",
           "type": "string"
+        },
+        {
+          "name": "Backlink",
+          "type": "*bool"
         }
       ],
       "source": "api/issues/delete-external-link.md"
@@ -12277,6 +12281,15 @@
           "omitEmpty": true,
           "source": "https://yandex.ru/support/tracker/ru/api/queues/get-info-local-field.md#answer",
           "enum": []
+        },
+        {
+          "name": "Hidden",
+          "json": "hidden",
+          "type": "bool",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
         }
       ],
       "open": false
@@ -14087,6 +14100,10 @@
         {
           "name": "WorkflowID",
           "type": "string"
+        },
+        {
+          "name": "Localized",
+          "type": "*bool"
         }
       ],
       "source": "api/queues/workflows/get-workflow.md"
@@ -19542,7 +19559,12 @@
     {
       "name": "ListFieldsRequest",
       "kind": "request",
-      "fields": [],
+      "fields": [
+        {
+          "name": "IncludeHidden",
+          "type": "*bool"
+        }
+      ],
       "source": "api/issues/get-global-fields.md"
     },
     {
@@ -19578,6 +19600,10 @@
         {
           "name": "IssueID",
           "type": "string"
+        },
+        {
+          "name": "Origin",
+          "type": "*string"
         }
       ],
       "source": "api/issues/get-external-links.md"
@@ -19706,6 +19732,10 @@
         {
           "name": "QueueID",
           "type": "string"
+        },
+        {
+          "name": "IncludeHidden",
+          "type": "*bool"
         }
       ],
       "source": "api/queues/get-local-fields.md"
@@ -19828,6 +19858,14 @@
         {
           "name": "PerPage",
           "type": "*int64"
+        },
+        {
+          "name": "IncludeDeleted",
+          "type": "*bool"
+        },
+        {
+          "name": "Workflow",
+          "type": "*string"
         }
       ],
       "source": "api/queues/get-queues.md"
@@ -19969,7 +20007,12 @@
     {
       "name": "ListWorkflowsRequest",
       "kind": "request",
-      "fields": [],
+      "fields": [
+        {
+          "name": "Localized",
+          "type": "*bool"
+        }
+      ],
       "source": "api/queues/workflows/get-workflows.md"
     },
     {
@@ -21466,6 +21509,24 @@
           "optional": false,
           "omitEmpty": true,
           "source": "https://yandex.ru/support/tracker/ru/api/projects/get-project-queues.md#answer",
+          "enum": []
+        },
+        {
+          "name": "Deleted",
+          "json": "deleted",
+          "type": "bool",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Projects",
+          "json": "projects",
+          "type": "[]*ResourceRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
           "enum": []
         }
       ],
@@ -25704,6 +25765,61 @@
             "type",
             "conditions"
           ]
+        },
+        {
+          "name": "TriggerConditionCommentAuthorInGroups",
+          "type": "TriggerConditionCommentAuthorInGroups",
+          "jsonKind": "object",
+          "tags": [
+            "CommentAuthorInGroups"
+          ],
+          "keys": [
+            "type"
+          ]
+        },
+        {
+          "name": "TriggerConditionCommentAuthorNotInGroups",
+          "type": "TriggerConditionCommentAuthorNotInGroups",
+          "jsonKind": "object",
+          "tags": [
+            "CommentAuthorNotInGroups"
+          ],
+          "keys": [
+            "type"
+          ]
+        },
+        {
+          "name": "TriggerConditionCommentAuthorContainsAll",
+          "type": "TriggerConditionCommentAuthorContainsAll",
+          "jsonKind": "object",
+          "tags": [
+            "CommentAuthorContainsAll"
+          ],
+          "keys": [
+            "type"
+          ]
+        },
+        {
+          "name": "TriggerConditionCommentAuthorContainsAny",
+          "type": "TriggerConditionCommentAuthorContainsAny",
+          "jsonKind": "object",
+          "tags": [
+            "CommentAuthorContainsAny"
+          ],
+          "keys": [
+            "type"
+          ]
+        },
+        {
+          "name": "TriggerConditionCommentAuthorContainsNone",
+          "type": "TriggerConditionCommentAuthorContainsNone",
+          "jsonKind": "object",
+          "tags": [
+            "CommentAuthorContainsNone"
+          ],
+          "keys": [
+            "type"
+          ]
         }
       ],
       "discriminator": "type"
@@ -26003,7 +26119,12 @@
           "enum": []
         }
       ],
-      "open": false
+      "open": false,
+      "alternate": {
+        "field": "User",
+        "name": "UserReference",
+        "type": "QueueUserInput"
+      }
     },
     {
       "name": "TriggerConditionCommentAuthorNot",
@@ -26031,7 +26152,12 @@
           "enum": []
         }
       ],
-      "open": false
+      "open": false,
+      "alternate": {
+        "field": "User",
+        "name": "UserReference",
+        "type": "QueueUserInput"
+      }
     },
     {
       "name": "TriggerConditionCommentFullyMatchCondition",
@@ -27601,6 +27727,42 @@
           "omitEmpty": true,
           "source": "",
           "enum": []
+        },
+        {
+          "name": "User",
+          "json": "user",
+          "type": "*UserRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Groups",
+          "json": "groups",
+          "type": "*[]ResourceRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Authors",
+          "json": "authors",
+          "type": "*[]UserRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Subtype",
+          "json": "subtype",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
         }
       ],
       "open": false
@@ -27650,6 +27812,42 @@
           "name": "NoMatchBefore",
           "json": "noMatchBefore",
           "type": "bool",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "User",
+          "json": "user",
+          "type": "*UserRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Groups",
+          "json": "groups",
+          "type": "*[]ResourceRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Authors",
+          "json": "authors",
+          "type": "*[]UserRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Subtype",
+          "json": "subtype",
+          "type": "string",
           "optional": false,
           "omitEmpty": true,
           "source": "",
@@ -32878,6 +33076,33 @@
           "omitEmpty": false,
           "source": "",
           "enum": []
+        },
+        {
+          "name": "PostFunctions",
+          "json": "postFunctions",
+          "type": "Optional[[]json.RawMessage]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "ActionCoords",
+          "json": "actionCoords",
+          "type": "Optional[WorkflowActionCoords]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "ShortID",
+          "json": "shortId",
+          "type": "Optional[int64]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
         }
       ],
       "open": false
@@ -33179,6 +33404,24 @@
           "optional": false,
           "omitEmpty": true,
           "source": "https://yandex.ru/support/tracker/ru/api/users/get-user.md#answer",
+          "enum": []
+        },
+        {
+          "name": "Admin",
+          "json": "admin",
+          "type": "bool",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "OrganizationInfo",
+          "json": "organizationInfo",
+          "type": "*OrganizationInfo",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
           "enum": []
         }
       ],
@@ -35070,6 +35313,15 @@
           "omitEmpty": true,
           "source": "https://yandex.ru/support/tracker/ru/api/queues/workflows/post-workflow.md#answer",
           "enum": []
+        },
+        {
+          "name": "FullLocalization",
+          "json": "fullLocalization",
+          "type": "map[string]string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
         }
       ],
       "open": false
@@ -35137,6 +35389,33 @@
           "name": "Functions",
           "json": "functions",
           "type": "Optional[[]json.RawMessage]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "PostFunctions",
+          "json": "postFunctions",
+          "type": "Optional[[]json.RawMessage]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "ActionCoords",
+          "json": "actionCoords",
+          "type": "Optional[WorkflowActionCoords]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "ShortID",
+          "json": "shortId",
+          "type": "Optional[int64]",
           "optional": true,
           "omitEmpty": false,
           "source": "",
@@ -35262,9 +35541,68 @@
           "omitEmpty": true,
           "source": "",
           "enum": []
+        },
+        {
+          "name": "Description",
+          "json": "description",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Screen",
+          "json": "screen",
+          "type": "*ResourceRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Conditions",
+          "json": "conditions",
+          "type": "*[]WorkflowCondition",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "PostFunctions",
+          "json": "postFunctions",
+          "type": "*[]WorkflowPostFunction",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "ActionCoords",
+          "json": "actionCoords",
+          "type": "*WorkflowActionCoords",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "ShortID",
+          "json": "shortId",
+          "type": "int64",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
         }
       ],
-      "open": false
+      "open": false,
+      "alternate": {
+        "field": "Name",
+        "name": "NameTranslations",
+        "type": "map[string]string"
+      }
     },
     {
       "name": "WorkflowInitialActionTarget",
@@ -35409,6 +35747,24 @@
             "DONE",
             "CANCELLED"
           ]
+        },
+        {
+          "name": "StepCoords",
+          "json": "stepCoords",
+          "type": "Optional[WorkflowStepCoords]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "AfterCommentCreated",
+          "json": "afterCommentCreated",
+          "type": "Optional[[]json.RawMessage]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
         }
       ],
       "open": false
@@ -35431,6 +35787,51 @@
           "name": "Actions",
           "json": "actions",
           "type": "[]*WorkflowStepsItemActionsItem",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Description",
+          "json": "description",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "AfterCommentCreated",
+          "json": "afterCommentCreated",
+          "type": "[]WorkflowCommentFunction",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "MetaAction",
+          "json": "metaAction",
+          "type": "*WorkflowStepsItemActionsItem",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "StatusType",
+          "json": "statusType",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "StepCoords",
+          "json": "stepCoords",
+          "type": "*WorkflowStepCoords",
           "optional": false,
           "omitEmpty": true,
           "source": "",
@@ -35470,9 +35871,68 @@
           "omitEmpty": true,
           "source": "",
           "enum": []
+        },
+        {
+          "name": "Description",
+          "json": "description",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Screen",
+          "json": "screen",
+          "type": "*ResourceRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Conditions",
+          "json": "conditions",
+          "type": "*[]WorkflowCondition",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "PostFunctions",
+          "json": "postFunctions",
+          "type": "*[]WorkflowPostFunction",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "ActionCoords",
+          "json": "actionCoords",
+          "type": "*WorkflowActionCoords",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "ShortID",
+          "json": "shortId",
+          "type": "int64",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
         }
       ],
-      "open": false
+      "open": false,
+      "alternate": {
+        "field": "Name",
+        "name": "NameTranslations",
+        "type": "map[string]string"
+      }
     },
     {
       "name": "WorkflowStepsItemActionsItemTarget",
@@ -35871,6 +36331,2135 @@
         }
       ],
       "open": false
+    },
+    {
+      "name": "QueueUserInputObject",
+      "kind": "struct",
+      "source": "",
+      "fields": [
+        {
+          "name": "TrackerUID",
+          "json": "trackerUid",
+          "type": "Optional[int64]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "CloudUID",
+          "json": "cloudUid",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "PassportUID",
+          "json": "passportUid",
+          "type": "Optional[int64]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Login",
+          "json": "login",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "ID",
+          "json": "id",
+          "type": "Optional[StringOrNumber]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "UID",
+          "json": "uid",
+          "type": "Optional[int64]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "QueueUserInput",
+      "kind": "union",
+      "source": "",
+      "variants": [
+        {
+          "name": "String",
+          "type": "string",
+          "jsonKind": "string",
+          "tags": [],
+          "keys": []
+        },
+        {
+          "name": "Number",
+          "type": "json.Number",
+          "jsonKind": "number",
+          "tags": [],
+          "keys": []
+        },
+        {
+          "name": "Object",
+          "type": "QueueUserInputObject",
+          "jsonKind": "object",
+          "tags": [],
+          "keys": []
+        }
+      ],
+      "discriminator": ""
+    },
+    {
+      "name": "QueueGroupInputObject",
+      "kind": "struct",
+      "source": "",
+      "fields": [
+        {
+          "name": "ID",
+          "json": "id",
+          "type": "Optional[int64]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "URL",
+          "json": "url",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "QueueGroupInput",
+      "kind": "union",
+      "source": "",
+      "variants": [
+        {
+          "name": "String",
+          "type": "string",
+          "jsonKind": "string",
+          "tags": [],
+          "keys": []
+        },
+        {
+          "name": "Number",
+          "type": "json.Number",
+          "jsonKind": "number",
+          "tags": [],
+          "keys": []
+        },
+        {
+          "name": "Object",
+          "type": "QueueGroupInputObject",
+          "jsonKind": "object",
+          "tags": [],
+          "keys": []
+        }
+      ],
+      "discriminator": ""
+    },
+    {
+      "name": "QueueCatalogInputObject",
+      "kind": "struct",
+      "source": "",
+      "fields": [
+        {
+          "name": "ID",
+          "json": "id",
+          "type": "Optional[int64]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Key",
+          "json": "key",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Name",
+          "json": "name",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "QueueCatalogInput",
+      "kind": "union",
+      "source": "",
+      "variants": [
+        {
+          "name": "String",
+          "type": "string",
+          "jsonKind": "string",
+          "tags": [],
+          "keys": []
+        },
+        {
+          "name": "Number",
+          "type": "json.Number",
+          "jsonKind": "number",
+          "tags": [],
+          "keys": []
+        },
+        {
+          "name": "Object",
+          "type": "QueueCatalogInputObject",
+          "jsonKind": "object",
+          "tags": [],
+          "keys": []
+        }
+      ],
+      "discriminator": ""
+    },
+    {
+      "name": "SearchQueuesRequestBody",
+      "kind": "struct",
+      "source": "api/queues/search-queues.md",
+      "fields": [
+        {
+          "name": "ID",
+          "json": "id",
+          "type": "Optional[[]int64]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Project",
+          "json": "project",
+          "type": "Optional[[]int64]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Key",
+          "json": "key",
+          "type": "Optional[[]string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Name",
+          "json": "name",
+          "type": "Optional[[]string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Lead",
+          "json": "lead",
+          "type": "Optional[[]QueueUserInput]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "DefaultType",
+          "json": "defaultType",
+          "type": "Optional[[]QueueCatalogInput]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "DefaultPriority",
+          "json": "defaultPriority",
+          "type": "Optional[[]QueueCatalogInput]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "TeamUsers",
+          "json": "teamUsers",
+          "type": "Optional[[]QueueUserInput]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "TeamGroups",
+          "json": "teamGroups",
+          "type": "Optional[[]QueueGroupInput]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Department",
+          "json": "department",
+          "type": "Optional[[]IDInput]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Service",
+          "json": "service",
+          "type": "Optional[[]IDInput]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "StatusOnLink",
+          "json": "statusOnLink",
+          "type": "Optional[[]QueueCatalogInput]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "QueueType",
+          "json": "queueType",
+          "type": "Optional[[]string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "WorkflowActionsStyle",
+          "json": "workflowActionsStyle",
+          "type": "Optional[[]string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Fields",
+          "json": "fields",
+          "type": "Optional[[]IDInput]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "NotificationFields",
+          "json": "notificationFields",
+          "type": "Optional[[]IDInput]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Workflows",
+          "json": "workflows",
+          "type": "Optional[[]IDInput]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "IssueTypes",
+          "json": "issueTypes",
+          "type": "Optional[[]QueueCatalogInput]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "SecurityLevel",
+          "json": "securityLevel",
+          "type": "Optional[[]string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "AssignAuto",
+          "json": "assignAuto",
+          "type": "Optional[bool]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "AllowExternals",
+          "json": "allowExternals",
+          "type": "Optional[bool]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "AllowExternalMailing",
+          "json": "allowExternalMailing",
+          "type": "Optional[bool]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "DenyVoting",
+          "json": "denyVoting",
+          "type": "Optional[bool]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "DenyConductorAutolink",
+          "json": "denyConductorAutolink",
+          "type": "Optional[bool]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "DenyTrackerAutolink",
+          "json": "denyTrackerAutolink",
+          "type": "Optional[bool]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "UseComponentPermissionsIntersection",
+          "json": "useComponentPermissionsIntersection",
+          "type": "Optional[bool]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "DisallowAPICreate",
+          "json": "disallowApiCreate",
+          "type": "Optional[bool]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "OrganizationInfo",
+      "kind": "struct",
+      "source": "api/users/get-user-info.md",
+      "fields": [
+        {
+          "name": "CloudID",
+          "json": "cloudId",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "DirectoryID",
+          "json": "directoryId",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Domain",
+          "json": "domain",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Name",
+          "json": "name",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "MailAliasReferenceObject",
+      "kind": "struct",
+      "source": "api/queues/post-mail-alias.md",
+      "fields": [
+        {
+          "name": "ID",
+          "json": "id",
+          "type": "Optional[int64]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Key",
+          "json": "key",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Name",
+          "json": "name",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "ObjectID",
+          "json": "objectId",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "MailAliasReference",
+      "kind": "union",
+      "source": "api/queues/post-mail-alias.md",
+      "variants": [
+        {
+          "name": "String",
+          "type": "string",
+          "jsonKind": "string",
+          "tags": [],
+          "keys": []
+        },
+        {
+          "name": "Number",
+          "type": "json.Number",
+          "jsonKind": "number",
+          "tags": [],
+          "keys": []
+        },
+        {
+          "name": "Object",
+          "type": "MailAliasReferenceObject",
+          "jsonKind": "object",
+          "tags": [],
+          "keys": []
+        }
+      ],
+      "discriminator": ""
+    },
+    {
+      "name": "MailSignatureInput",
+      "kind": "struct",
+      "source": "api/queues/post-mail-alias.md",
+      "fields": [
+        {
+          "name": "ID",
+          "json": "id",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Name",
+          "json": "name",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Signature",
+          "json": "signature",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "MarkupType",
+          "json": "markupType",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Attachments",
+          "json": "attachments",
+          "type": "Optional[[]StringOrNumber]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "MailSignature",
+      "kind": "struct",
+      "source": "api/queues/post-mail-alias.md",
+      "fields": [
+        {
+          "name": "ID",
+          "json": "id",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Name",
+          "json": "name",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Signature",
+          "json": "signature",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "MarkupType",
+          "json": "markupType",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "MailFetchParams",
+      "kind": "struct",
+      "source": "api/queues/post-mail-alias.md",
+      "fields": [
+        {
+          "name": "Type",
+          "json": "type",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Server",
+          "json": "server",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Port",
+          "json": "port",
+          "type": "Optional[int64]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "UseSSL",
+          "json": "useSSL",
+          "type": "Optional[bool]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Login",
+          "json": "login",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Password",
+          "json": "password",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "IncomingFolder",
+          "json": "incomingFolder",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "ArchiveFolder",
+          "json": "archiveFolder",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "MailFetchParameters",
+      "kind": "struct",
+      "source": "api/queues/post-mail-alias.md",
+      "fields": [
+        {
+          "name": "Type",
+          "json": "type",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Server",
+          "json": "server",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Port",
+          "json": "port",
+          "type": "int64",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "UseSSL",
+          "json": "useSSL",
+          "type": "bool",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Login",
+          "json": "login",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Password",
+          "json": "password",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "IncomingFolder",
+          "json": "incomingFolder",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "ArchiveFolder",
+          "json": "archiveFolder",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "MailSendParams",
+      "kind": "struct",
+      "source": "api/queues/post-mail-alias.md",
+      "fields": [
+        {
+          "name": "Type",
+          "json": "type",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Server",
+          "json": "server",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Port",
+          "json": "port",
+          "type": "Optional[int64]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "UseSSL",
+          "json": "useSSL",
+          "type": "Optional[bool]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Login",
+          "json": "login",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Password",
+          "json": "password",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "MailSendParameters",
+      "kind": "struct",
+      "source": "api/queues/post-mail-alias.md",
+      "fields": [
+        {
+          "name": "Type",
+          "json": "type",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Server",
+          "json": "server",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Port",
+          "json": "port",
+          "type": "int64",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "UseSSL",
+          "json": "useSSL",
+          "type": "bool",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Login",
+          "json": "login",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Password",
+          "json": "password",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "CreateQueueMailAliasRequestBody",
+      "kind": "struct",
+      "source": "api/queues/post-mail-alias.md",
+      "fields": [
+        {
+          "name": "Address",
+          "json": "address",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "IssueType",
+          "json": "issueType",
+          "type": "Optional[MailAliasReference]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Components",
+          "json": "components",
+          "type": "Optional[[]MailAliasReference]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "AllowExternal",
+          "json": "allowExternal",
+          "type": "Optional[bool]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Signatures",
+          "json": "signatures",
+          "type": "Optional[[]MailSignatureInput]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "FetchParams",
+          "json": "fetchParams",
+          "type": "Optional[MailFetchParams]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "SendParams",
+          "json": "sendParams",
+          "type": "Optional[MailSendParams]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "ProcessMessagesFrom",
+          "json": "processMessagesFrom",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "UpdateQueueMailAliasRequestBody",
+      "kind": "struct",
+      "source": "api/queues/post-mail-alias.md",
+      "fields": [
+        {
+          "name": "IssueType",
+          "json": "issueType",
+          "type": "Optional[MailAliasReference]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Components",
+          "json": "components",
+          "type": "Optional[[]MailAliasReference]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "AllowExternal",
+          "json": "allowExternal",
+          "type": "Optional[bool]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Signatures",
+          "json": "signatures",
+          "type": "Optional[[]MailSignatureInput]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "FetchParams",
+          "json": "fetchParams",
+          "type": "Optional[MailFetchParams]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "SendParams",
+          "json": "sendParams",
+          "type": "Optional[MailSendParams]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "ProcessMessagesFrom",
+          "json": "processMessagesFrom",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "QueueMailAlias",
+      "kind": "struct",
+      "source": "api/queues/post-mail-alias.md",
+      "fields": [
+        {
+          "name": "Self",
+          "json": "self",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "ID",
+          "json": "id",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Address",
+          "json": "address",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "IssueType",
+          "json": "issueType",
+          "type": "*KeyedRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Components",
+          "json": "components",
+          "type": "[]*ResourceRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "AllowExternal",
+          "json": "allowExternal",
+          "type": "bool",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Signatures",
+          "json": "signatures",
+          "type": "[]*MailSignature",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "DirectMailServers",
+          "json": "directMailServers",
+          "type": "bool",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "FetchParameters",
+          "json": "fetchParameters",
+          "type": "*MailFetchParameters",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "SendParameters",
+          "json": "sendParameters",
+          "type": "*MailSendParameters",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "ProcessMessagesFrom",
+          "json": "processMessagesFrom",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "ValidateQueueSendMailRequestBody",
+      "kind": "struct",
+      "source": "api/queues/validate-send-mail.md",
+      "fields": [
+        {
+          "name": "Type",
+          "json": "type",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "From",
+          "json": "from",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Receiver",
+          "json": "receiver",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Alias",
+          "json": "alias",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Content",
+          "json": "content",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Signature",
+          "json": "signature",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Server",
+          "json": "server",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Port",
+          "json": "port",
+          "type": "Optional[int64]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "UseSSL",
+          "json": "useSSL",
+          "type": "Optional[bool]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Login",
+          "json": "login",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Password",
+          "json": "password",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "WorkflowActionCoords",
+      "kind": "struct",
+      "source": "api/queues/workflows/post-workflow-action.md",
+      "fields": [
+        {
+          "name": "Start",
+          "json": "start",
+          "type": "int64",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Finish",
+          "json": "finish",
+          "type": "int64",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "WorkflowStepCoords",
+      "kind": "struct",
+      "source": "api/queues/workflows/post-workflow-action.md",
+      "fields": [
+        {
+          "name": "X",
+          "json": "x",
+          "type": "int64",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Y",
+          "json": "y",
+          "type": "int64",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "WorkflowCommentFunction",
+      "kind": "struct",
+      "source": "api/queues/workflows/post-workflow-action.md",
+      "fields": [
+        {
+          "name": "Type",
+          "json": "type",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "OnAssigneeCommentOnly",
+          "json": "onAssigneeCommentOnly",
+          "type": "bool",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "RevertAssignee",
+          "json": "revertAssignee",
+          "type": "bool",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "ActionID",
+          "json": "actionId",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "WorkflowCondition",
+      "kind": "struct",
+      "source": "api/queues/workflows/post-workflow-action.md",
+      "fields": [
+        {
+          "name": "Type",
+          "json": "type",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Conditions",
+          "json": "conditions",
+          "type": "[]WorkflowCondition",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Department",
+          "json": "department",
+          "type": "*ResourceRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Field",
+          "json": "field",
+          "type": "*KeyedRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Group",
+          "json": "group",
+          "type": "*ResourceRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Queues",
+          "json": "queues",
+          "type": "[]KeyedRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Users",
+          "json": "users",
+          "type": "[]UserRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "WorkflowPostFunction",
+      "kind": "struct",
+      "source": "api/queues/workflows/post-workflow-action.md",
+      "fields": [
+        {
+          "name": "Type",
+          "json": "type",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Author",
+          "json": "author",
+          "type": "*UserRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Board",
+          "json": "board",
+          "type": "*ResourceRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Body",
+          "json": "body",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Component",
+          "json": "component",
+          "type": "*ResourceRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Components",
+          "json": "components",
+          "type": "[]ResourceRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Field",
+          "json": "field",
+          "type": "*KeyedRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Fields",
+          "json": "fields",
+          "type": "[]KeyedRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "From",
+          "json": "from",
+          "type": "json.RawMessage",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Group",
+          "json": "group",
+          "type": "*ResourceRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Maillists",
+          "json": "maillists",
+          "type": "[]ResourceRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Resolution",
+          "json": "resolution",
+          "type": "*KeyedRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Roles",
+          "json": "roles",
+          "type": "[]ResourceRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "SkipFilled",
+          "json": "skipFilled",
+          "type": "bool",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Source",
+          "json": "source",
+          "type": "*KeyedRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Subject",
+          "json": "subject",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Tags",
+          "json": "tags",
+          "type": "[]string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Target",
+          "json": "target",
+          "type": "*KeyedRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Text",
+          "json": "text",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "To",
+          "json": "to",
+          "type": "*KeyedRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "User",
+          "json": "user",
+          "type": "*UserRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Users",
+          "json": "users",
+          "type": "[]UserRef",
+          "optional": false,
+          "omitEmpty": true,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "CreateWorkflowActionRequestBody",
+      "kind": "struct",
+      "source": "api/queues/workflows/post-workflow-action.md",
+      "fields": [
+        {
+          "name": "Name",
+          "json": "name",
+          "type": "map[string]string",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Target",
+          "json": "target",
+          "type": "WorkflowActionInputTarget",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "ID",
+          "json": "id",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Description",
+          "json": "description",
+          "type": "Optional[map[string]string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Screen",
+          "json": "screen",
+          "type": "Optional[json.RawMessage]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "Conditions",
+          "json": "conditions",
+          "type": "Optional[[]json.RawMessage]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "PostFunctions",
+          "json": "postFunctions",
+          "type": "Optional[[]json.RawMessage]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "ActionCoords",
+          "json": "actionCoords",
+          "type": "Optional[WorkflowActionCoords]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        },
+        {
+          "name": "ShortID",
+          "json": "shortId",
+          "type": "Optional[int64]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "CopyWorkflowRequestBody",
+      "kind": "struct",
+      "source": "api/queues/workflows/copy-workflow.md",
+      "fields": [
+        {
+          "name": "Name",
+          "json": "name",
+          "type": "Optional[string]",
+          "optional": true,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "TriggerConditionCommentAuthorInGroups",
+      "kind": "struct",
+      "source": "api/queues/change-trigger-conditions.md",
+      "fields": [
+        {
+          "name": "Type",
+          "json": "type",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": [
+            "CommentAuthorInGroups"
+          ]
+        },
+        {
+          "name": "Groups",
+          "json": "groups",
+          "type": "[]QueueGroupInput",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "TriggerConditionCommentAuthorNotInGroups",
+      "kind": "struct",
+      "source": "api/queues/change-trigger-conditions.md",
+      "fields": [
+        {
+          "name": "Type",
+          "json": "type",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": [
+            "CommentAuthorNotInGroups"
+          ]
+        },
+        {
+          "name": "Groups",
+          "json": "groups",
+          "type": "[]QueueGroupInput",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "TriggerConditionCommentAuthorContainsAll",
+      "kind": "struct",
+      "source": "api/queues/change-trigger-conditions.md",
+      "fields": [
+        {
+          "name": "Type",
+          "json": "type",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": [
+            "CommentAuthorContainsAll"
+          ]
+        },
+        {
+          "name": "Authors",
+          "json": "authors",
+          "type": "[]QueueUserInput",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "TriggerConditionCommentAuthorContainsAny",
+      "kind": "struct",
+      "source": "api/queues/change-trigger-conditions.md",
+      "fields": [
+        {
+          "name": "Type",
+          "json": "type",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": [
+            "CommentAuthorContainsAny"
+          ]
+        },
+        {
+          "name": "Authors",
+          "json": "authors",
+          "type": "[]QueueUserInput",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "TriggerConditionCommentAuthorContainsNone",
+      "kind": "struct",
+      "source": "api/queues/change-trigger-conditions.md",
+      "fields": [
+        {
+          "name": "Type",
+          "json": "type",
+          "type": "string",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": [
+            "CommentAuthorContainsNone"
+          ]
+        },
+        {
+          "name": "Authors",
+          "json": "authors",
+          "type": "[]QueueUserInput",
+          "optional": false,
+          "omitEmpty": false,
+          "source": "",
+          "enum": []
+        }
+      ],
+      "open": false
+    },
+    {
+      "name": "SearchQueuesRequest",
+      "kind": "request",
+      "fields": [
+        {
+          "name": "Body",
+          "type": "SearchQueuesRequestBody"
+        },
+        {
+          "name": "IsDeleted",
+          "type": "*bool"
+        },
+        {
+          "name": "PerPage",
+          "type": "*int64"
+        },
+        {
+          "name": "From",
+          "type": "*int64"
+        },
+        {
+          "name": "Fields",
+          "type": "[]string"
+        },
+        {
+          "name": "Expand",
+          "type": "[]string"
+        }
+      ],
+      "source": "api/queues/search-queues.md"
+    },
+    {
+      "name": "ListQueueMailAliasesRequest",
+      "kind": "request",
+      "fields": [
+        {
+          "name": "QueueID",
+          "type": "string"
+        }
+      ],
+      "source": "api/queues/get-mail-aliases.md"
+    },
+    {
+      "name": "GetQueueMailAliasRequest",
+      "kind": "request",
+      "fields": [
+        {
+          "name": "QueueID",
+          "type": "string"
+        },
+        {
+          "name": "AliasID",
+          "type": "string"
+        }
+      ],
+      "source": "api/queues/get-mail-alias.md"
+    },
+    {
+      "name": "CreateQueueMailAliasRequest",
+      "kind": "request",
+      "fields": [
+        {
+          "name": "QueueID",
+          "type": "string"
+        },
+        {
+          "name": "Body",
+          "type": "CreateQueueMailAliasRequestBody"
+        }
+      ],
+      "source": "api/queues/post-mail-alias.md"
+    },
+    {
+      "name": "UpdateQueueMailAliasRequest",
+      "kind": "request",
+      "fields": [
+        {
+          "name": "QueueID",
+          "type": "string"
+        },
+        {
+          "name": "AliasID",
+          "type": "string"
+        },
+        {
+          "name": "Body",
+          "type": "UpdateQueueMailAliasRequestBody"
+        }
+      ],
+      "source": "api/queues/patch-mail-alias.md"
+    },
+    {
+      "name": "DeleteQueueMailAliasRequest",
+      "kind": "request",
+      "fields": [
+        {
+          "name": "QueueID",
+          "type": "string"
+        },
+        {
+          "name": "AliasID",
+          "type": "string"
+        }
+      ],
+      "source": "api/queues/delete-mail-alias.md"
+    },
+    {
+      "name": "ValidateQueueFetchMailRequest",
+      "kind": "request",
+      "fields": [
+        {
+          "name": "QueueID",
+          "type": "string"
+        },
+        {
+          "name": "Body",
+          "type": "MailFetchParams"
+        },
+        {
+          "name": "AliasID",
+          "type": "*string"
+        }
+      ],
+      "source": "api/queues/validate-fetch-mail.md"
+    },
+    {
+      "name": "ValidateQueueSendMailRequest",
+      "kind": "request",
+      "fields": [
+        {
+          "name": "QueueID",
+          "type": "string"
+        },
+        {
+          "name": "Body",
+          "type": "ValidateQueueSendMailRequestBody"
+        },
+        {
+          "name": "AliasID",
+          "type": "*string"
+        }
+      ],
+      "source": "api/queues/validate-send-mail.md"
+    },
+    {
+      "name": "CopyWorkflowRequest",
+      "kind": "request",
+      "fields": [
+        {
+          "name": "WorkflowID",
+          "type": "string"
+        },
+        {
+          "name": "Body",
+          "type": "CopyWorkflowRequestBody"
+        },
+        {
+          "name": "Queue",
+          "type": "string"
+        }
+      ],
+      "source": "api/queues/workflows/copy-workflow.md"
+    },
+    {
+      "name": "CreateWorkflowActionRequest",
+      "kind": "request",
+      "fields": [
+        {
+          "name": "WorkflowID",
+          "type": "string"
+        },
+        {
+          "name": "StatusID",
+          "type": "string"
+        },
+        {
+          "name": "Body",
+          "type": "CreateWorkflowActionRequestBody"
+        },
+        {
+          "name": "Version",
+          "type": "int64"
+        }
+      ],
+      "source": "api/queues/workflows/post-workflow-action.md"
     }
   ],
   "operations": [
@@ -37072,7 +39661,16 @@
       "encoding": "none",
       "stream": false,
       "paths": [],
-      "queries": [],
+      "queries": [
+        {
+          "field": "IncludeHidden",
+          "key": "includeHidden",
+          "type": "bool",
+          "optional": true,
+          "csv": false,
+          "prefix": ""
+        }
+      ],
       "headers": [],
       "body": "",
       "extras": false,
@@ -37213,7 +39811,16 @@
           "type": "string"
         }
       ],
-      "queries": [],
+      "queries": [
+        {
+          "field": "IncludeHidden",
+          "key": "includeHidden",
+          "type": "bool",
+          "optional": true,
+          "csv": false,
+          "prefix": ""
+        }
+      ],
       "headers": [],
       "body": "",
       "extras": false,
@@ -38710,6 +41317,22 @@
           "optional": true,
           "csv": false,
           "prefix": ""
+        },
+        {
+          "field": "IncludeDeleted",
+          "key": "includeDeleted",
+          "type": "bool",
+          "optional": true,
+          "csv": false,
+          "prefix": ""
+        },
+        {
+          "field": "Workflow",
+          "key": "workflow",
+          "type": "string",
+          "optional": true,
+          "csv": false,
+          "prefix": ""
         }
       ],
       "headers": [],
@@ -38899,7 +41522,16 @@
       "encoding": "none",
       "stream": false,
       "paths": [],
-      "queries": [],
+      "queries": [
+        {
+          "field": "Localized",
+          "key": "localized",
+          "type": "bool",
+          "optional": true,
+          "csv": false,
+          "prefix": ""
+        }
+      ],
       "headers": [],
       "body": "",
       "extras": false,
@@ -38937,7 +41569,16 @@
           "type": "string"
         }
       ],
-      "queries": [],
+      "queries": [
+        {
+          "field": "Localized",
+          "key": "localized",
+          "type": "bool",
+          "optional": true,
+          "csv": false,
+          "prefix": ""
+        }
+      ],
       "headers": [],
       "body": "",
       "extras": false,
@@ -40909,7 +43550,16 @@
           "type": "string"
         }
       ],
-      "queries": [],
+      "queries": [
+        {
+          "field": "Origin",
+          "key": "origin",
+          "type": "string",
+          "optional": true,
+          "csv": false,
+          "prefix": ""
+        }
+      ],
       "headers": [],
       "body": "",
       "extras": false,
@@ -40960,7 +43610,16 @@
           "type": "string"
         }
       ],
-      "queries": [],
+      "queries": [
+        {
+          "field": "Backlink",
+          "key": "backlink",
+          "type": "bool",
+          "optional": true,
+          "csv": false,
+          "prefix": ""
+        }
+      ],
       "headers": [],
       "body": "",
       "extras": false,
@@ -41179,6 +43838,284 @@
       "extras": false,
       "allowEmpty": true,
       "source": "api/gaps/delete-gaps.md"
+    },
+    {
+      "name": "SearchQueues",
+      "request": "SearchQueuesRequest",
+      "response": "[]*Queue",
+      "encoding": "json",
+      "stream": false,
+      "paths": [],
+      "queries": [
+        {
+          "field": "IsDeleted",
+          "key": "isDeleted",
+          "type": "bool",
+          "optional": true,
+          "csv": false,
+          "prefix": ""
+        },
+        {
+          "field": "PerPage",
+          "key": "perPage",
+          "type": "int64",
+          "optional": true,
+          "csv": false,
+          "prefix": ""
+        },
+        {
+          "field": "From",
+          "key": "from",
+          "type": "int64",
+          "optional": true,
+          "csv": false,
+          "prefix": ""
+        },
+        {
+          "field": "Fields",
+          "key": "fields",
+          "type": "[]string",
+          "optional": false,
+          "csv": true,
+          "prefix": ""
+        },
+        {
+          "field": "Expand",
+          "key": "expand",
+          "type": "[]string",
+          "optional": false,
+          "csv": true,
+          "prefix": ""
+        }
+      ],
+      "headers": [],
+      "body": "SearchQueuesRequestBody",
+      "extras": false,
+      "allowEmpty": false,
+      "source": "api/queues/search-queues.md"
+    },
+    {
+      "name": "ListQueueMailAliases",
+      "request": "ListQueueMailAliasesRequest",
+      "response": "[]*QueueMailAlias",
+      "encoding": "none",
+      "stream": false,
+      "paths": [
+        {
+          "name": "QueueID",
+          "type": "string"
+        }
+      ],
+      "queries": [],
+      "headers": [],
+      "body": "",
+      "extras": false,
+      "allowEmpty": false,
+      "source": "api/queues/get-mail-aliases.md"
+    },
+    {
+      "name": "GetQueueMailAlias",
+      "request": "GetQueueMailAliasRequest",
+      "response": "QueueMailAlias",
+      "encoding": "none",
+      "stream": false,
+      "paths": [
+        {
+          "name": "QueueID",
+          "type": "string"
+        },
+        {
+          "name": "AliasID",
+          "type": "string"
+        }
+      ],
+      "queries": [],
+      "headers": [],
+      "body": "",
+      "extras": false,
+      "allowEmpty": false,
+      "source": "api/queues/get-mail-alias.md"
+    },
+    {
+      "name": "CreateQueueMailAlias",
+      "request": "CreateQueueMailAliasRequest",
+      "response": "QueueMailAlias",
+      "encoding": "json",
+      "stream": false,
+      "paths": [
+        {
+          "name": "QueueID",
+          "type": "string"
+        }
+      ],
+      "queries": [],
+      "headers": [],
+      "body": "CreateQueueMailAliasRequestBody",
+      "extras": false,
+      "allowEmpty": false,
+      "source": "api/queues/post-mail-alias.md"
+    },
+    {
+      "name": "UpdateQueueMailAlias",
+      "request": "UpdateQueueMailAliasRequest",
+      "response": "QueueMailAlias",
+      "encoding": "json",
+      "stream": false,
+      "paths": [
+        {
+          "name": "QueueID",
+          "type": "string"
+        },
+        {
+          "name": "AliasID",
+          "type": "string"
+        }
+      ],
+      "queries": [],
+      "headers": [],
+      "body": "UpdateQueueMailAliasRequestBody",
+      "extras": false,
+      "allowEmpty": false,
+      "source": "api/queues/patch-mail-alias.md"
+    },
+    {
+      "name": "DeleteQueueMailAlias",
+      "request": "DeleteQueueMailAliasRequest",
+      "response": "struct{}",
+      "encoding": "none",
+      "stream": false,
+      "paths": [
+        {
+          "name": "QueueID",
+          "type": "string"
+        },
+        {
+          "name": "AliasID",
+          "type": "string"
+        }
+      ],
+      "queries": [],
+      "headers": [],
+      "body": "",
+      "extras": false,
+      "allowEmpty": true,
+      "source": "api/queues/delete-mail-alias.md"
+    },
+    {
+      "name": "ValidateQueueFetchMail",
+      "request": "ValidateQueueFetchMailRequest",
+      "response": "struct{}",
+      "encoding": "json",
+      "stream": false,
+      "paths": [
+        {
+          "name": "QueueID",
+          "type": "string"
+        }
+      ],
+      "queries": [
+        {
+          "field": "AliasID",
+          "key": "aliasId",
+          "type": "string",
+          "optional": true,
+          "csv": false,
+          "prefix": ""
+        }
+      ],
+      "headers": [],
+      "body": "MailFetchParams",
+      "extras": false,
+      "allowEmpty": true,
+      "source": "api/queues/validate-fetch-mail.md"
+    },
+    {
+      "name": "ValidateQueueSendMail",
+      "request": "ValidateQueueSendMailRequest",
+      "response": "struct{}",
+      "encoding": "json",
+      "stream": false,
+      "paths": [
+        {
+          "name": "QueueID",
+          "type": "string"
+        }
+      ],
+      "queries": [
+        {
+          "field": "AliasID",
+          "key": "aliasId",
+          "type": "string",
+          "optional": true,
+          "csv": false,
+          "prefix": ""
+        }
+      ],
+      "headers": [],
+      "body": "ValidateQueueSendMailRequestBody",
+      "extras": false,
+      "allowEmpty": true,
+      "source": "api/queues/validate-send-mail.md"
+    },
+    {
+      "name": "CopyWorkflow",
+      "request": "CopyWorkflowRequest",
+      "response": "Workflow",
+      "encoding": "json",
+      "stream": false,
+      "paths": [
+        {
+          "name": "WorkflowID",
+          "type": "string"
+        }
+      ],
+      "queries": [
+        {
+          "field": "Queue",
+          "key": "queue",
+          "type": "string",
+          "optional": false,
+          "csv": false,
+          "prefix": ""
+        }
+      ],
+      "headers": [],
+      "body": "CopyWorkflowRequestBody",
+      "extras": false,
+      "allowEmpty": false,
+      "source": "api/queues/workflows/copy-workflow.md"
+    },
+    {
+      "name": "CreateWorkflowAction",
+      "request": "CreateWorkflowActionRequest",
+      "response": "Workflow",
+      "encoding": "json",
+      "stream": false,
+      "paths": [
+        {
+          "name": "WorkflowID",
+          "type": "string"
+        },
+        {
+          "name": "StatusID",
+          "type": "string"
+        }
+      ],
+      "queries": [
+        {
+          "field": "Version",
+          "key": "version",
+          "type": "int64",
+          "optional": false,
+          "csv": false,
+          "prefix": ""
+        }
+      ],
+      "headers": [],
+      "body": "CreateWorkflowActionRequestBody",
+      "extras": false,
+      "allowEmpty": false,
+      "source": "api/queues/workflows/post-workflow-action.md"
     }
   ]
 }

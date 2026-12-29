@@ -1,6 +1,6 @@
 {
-  "revision": "r22057024",
-  "verified_on": "2026-11-12",
+  "revision": "r22874844",
+  "verified_on": "2026-12-30",
   "operations": [
     {
       "name": "CreateIssue",
@@ -1792,6 +1792,96 @@
       "response": "json",
       "source": "api/gaps/delete-gaps.md",
       "summary": "Удалить отсутствия"
+    },
+    {
+      "name": "SearchQueues",
+      "method": "POST",
+      "path": "/v3/queues/_search",
+      "request": "json",
+      "response": "json",
+      "source": "api/queues/search-queues.md",
+      "summary": "Найти очереди"
+    },
+    {
+      "name": "ListQueueMailAliases",
+      "method": "GET",
+      "path": "/v3/queues/{queueID}/separator/aliases",
+      "request": "none",
+      "response": "json",
+      "source": "api/queues/get-mail-aliases.md",
+      "summary": "Получить список почтовых адресов очереди"
+    },
+    {
+      "name": "GetQueueMailAlias",
+      "method": "GET",
+      "path": "/v3/queues/{queueID}/separator/aliases/{aliasID}",
+      "request": "none",
+      "response": "json",
+      "source": "api/queues/get-mail-alias.md",
+      "summary": "Получить почтовый адрес очереди"
+    },
+    {
+      "name": "CreateQueueMailAlias",
+      "method": "POST",
+      "path": "/v3/queues/{queueID}/separator/aliases",
+      "request": "json",
+      "response": "json",
+      "source": "api/queues/post-mail-alias.md",
+      "summary": "Подключить почтовый адрес к очереди"
+    },
+    {
+      "name": "UpdateQueueMailAlias",
+      "method": "PATCH",
+      "path": "/v3/queues/{queueID}/separator/aliases/{aliasID}",
+      "request": "json",
+      "response": "json",
+      "source": "api/queues/patch-mail-alias.md",
+      "summary": "Изменить почтовый адрес очереди"
+    },
+    {
+      "name": "DeleteQueueMailAlias",
+      "method": "DELETE",
+      "path": "/v3/queues/{queueID}/separator/aliases/{aliasID}",
+      "request": "none",
+      "response": "json",
+      "source": "api/queues/delete-mail-alias.md",
+      "summary": "Отключить почтовый адрес от очереди"
+    },
+    {
+      "name": "ValidateQueueFetchMail",
+      "method": "POST",
+      "path": "/v3/queues/{queueID}/separator/validateFetchMail",
+      "request": "json",
+      "response": "json",
+      "source": "api/queues/validate-fetch-mail.md",
+      "summary": "Проверить получение писем по IMAP"
+    },
+    {
+      "name": "ValidateQueueSendMail",
+      "method": "POST",
+      "path": "/v3/queues/{queueID}/separator/validateSendMail",
+      "request": "json",
+      "response": "json",
+      "source": "api/queues/validate-send-mail.md",
+      "summary": "Проверить отправку писем по SMTP"
+    },
+    {
+      "name": "CopyWorkflow",
+      "method": "POST",
+      "path": "/v3/workflows/{workflowID}/_copy",
+      "request": "json",
+      "response": "json",
+      "source": "api/queues/workflows/copy-workflow.md",
+      "summary": "Скопировать рабочий процесс"
+    },
+    {
+      "name": "CreateWorkflowAction",
+      "method": "POST",
+      "path": "/v3/workflows/{workflowID}/steps/{statusID}/actions",
+      "request": "json",
+      "response": "json",
+      "source": "api/queues/workflows/post-workflow-action.md",
+      "summary": "Добавить переход в рабочий процесс"
     }
   ]
 }

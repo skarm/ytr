@@ -2,7 +2,7 @@
 
 Go SDK для Yandex Tracker с типизированным клиентом и CLI. Требуется Go 1.27 или новее; сторонних зависимостей нет.
 
-SDK покрывает 199 HTTP-операций из 208 страниц сохранённого справочника. Снимок справочника `r22057024` проверен 12 ноября 2026 года.
+SDK покрывает 209 HTTP-операций. Сохранённый справочник содержит 221 страницу. Снимок [справочника `r22874844`](https://yandex.ru/support/tracker/ru/llms.txt?revision=r22874844) проверен 30 декабря 2026 года.
 
 ## Установка
 
@@ -59,6 +59,29 @@ func main() {
 Для Yandex Cloud укажите `ytr.OrganizationCloud` и подходящий `ytr.IAMToken` или OAuth-токен. Тип организации определяет заголовок `X-Org-ID` или `X-Cloud-Org-ID`. Обновление токенов реализует приложение через `ytr.TokenSource`.
 
 Каждый типизированный метод принимает одну структуру запроса с параметрами пути, query, заголовками и телом. Для необязательных query-параметров используйте указатели: `typed.Ptr(false)` отправляет `false`, а `nil` пропускает параметр.
+
+## Очереди и рабочие процессы
+
+`SearchQueues` принимает фильтры в теле запроса. Для следующей страницы передайте в `From` курсор из ссылки `next` заголовка `Link`. Сохраните фильтры предыдущего запроса.
+
+```go
+result, err := tracker.SearchQueues(ctx, typed.SearchQueuesRequest{
+	Body: typed.SearchQueuesRequestBody{
+		Key: typed.Value([]string{"SDK", "DESIGN"}),
+	},
+	IsDeleted: typed.Ptr(false),
+	Fields:    []string{"id", "key", "name"},
+	Expand:    []string{"projects"},
+})
+```
+
+Методы `ListQueueMailAliases`, `GetQueueMailAlias`, `CreateQueueMailAlias`, `UpdateQueueMailAlias` и `DeleteQueueMailAlias` управляют почтовыми адресами очереди. Для проверки настроек приёма и отправки используйте `ValidateQueueFetchMail` и `ValidateQueueSendMail`.
+
+`CopyWorkflow` копирует процесс в указанную очередь. Для `CreateWorkflowAction` и `UpdateWorkflowAction` передайте текущую версию процесса в `Version`, название в `Body.Name` и целевой статус в `Body.Target`. У метода обновления сохранены прежние типы полей, хотя Tracker теперь требует эти параметры.
+
+По умолчанию название перехода доступно в `Name`. Если запросить `GetWorkflow` или `ListWorkflows` с `Localized: typed.Ptr(false)`, объект переводов попадает в `NameTranslations`. В условиях `CommentAuthor` и `CommentAuthorNot` строка остаётся в `User`, а объект или число доступны через `UserReference`. При записи выбирайте одну форму поля.
+
+В литералах структур SDK указывайте имена полей. Позиционные литералы структур, получивших новые поля, потребуют обновления.
 
 ## Обновление полей
 

@@ -407,6 +407,12 @@ func (c *Client) ListBulkOperationIssues(ctx context.Context, request ListBulkOp
 
 // ListFields calls https://yandex.ru/support/tracker/ru/api/issues/get-global-fields.md.
 func (c *Client) ListFields(ctx context.Context, request ListFieldsRequest, options ...ytr.CallOption) (*Result[[]*Field], error) {
+	query := make(url.Values)
+	if request.IncludeHidden != nil {
+		query.Add("includeHidden", ""+strconv.FormatBool(*request.IncludeHidden))
+	}
+
+	options = append([]ytr.CallOption{ytr.WithQuery(query)}, options...)
 	return call[[]*Field](ctx, c.raw, ytr.OpListFields, []string{}, nil, false, options...)
 }
 
@@ -454,6 +460,12 @@ func (c *Client) CreateLocalField(ctx context.Context, request CreateLocalFieldR
 
 // ListLocalFields calls https://yandex.ru/support/tracker/ru/api/queues/get-local-fields.md.
 func (c *Client) ListLocalFields(ctx context.Context, request ListLocalFieldsRequest, options ...ytr.CallOption) (*Result[[]*Field], error) {
+	query := make(url.Values)
+	if request.IncludeHidden != nil {
+		query.Add("includeHidden", ""+strconv.FormatBool(*request.IncludeHidden))
+	}
+
+	options = append([]ytr.CallOption{ytr.WithQuery(query)}, options...)
 	return call[[]*Field](ctx, c.raw, ytr.OpListLocalFields, []string{request.QueueID}, nil, false, options...)
 }
 
@@ -941,6 +953,12 @@ func (c *Client) ListQueues(ctx context.Context, request ListQueuesRequest, opti
 	if request.PerPage != nil {
 		query.Add("perPage", ""+strconv.FormatInt(*request.PerPage, 10))
 	}
+	if request.IncludeDeleted != nil {
+		query.Add("includeDeleted", ""+strconv.FormatBool(*request.IncludeDeleted))
+	}
+	if request.Workflow != nil {
+		query.Add("workflow", ""+*request.Workflow)
+	}
 
 	options = append([]ytr.CallOption{ytr.WithQuery(query)}, options...)
 	return call[[]*Queue](ctx, c.raw, ytr.OpListQueues, []string{}, nil, false, options...)
@@ -993,6 +1011,12 @@ func (c *Client) CreateWorkflow(ctx context.Context, request CreateWorkflowReque
 
 // ListWorkflows calls https://yandex.ru/support/tracker/ru/api/queues/workflows/get-workflows.md.
 func (c *Client) ListWorkflows(ctx context.Context, request ListWorkflowsRequest, options ...ytr.CallOption) (*Result[[]*Workflow], error) {
+	query := make(url.Values)
+	if request.Localized != nil {
+		query.Add("localized", ""+strconv.FormatBool(*request.Localized))
+	}
+
+	options = append([]ytr.CallOption{ytr.WithQuery(query)}, options...)
 	return call[[]*Workflow](ctx, c.raw, ytr.OpListWorkflows, []string{}, nil, false, options...)
 }
 
@@ -1003,6 +1027,12 @@ func (c *Client) ListQueueWorkflows(ctx context.Context, request ListQueueWorkfl
 
 // GetWorkflow calls https://yandex.ru/support/tracker/ru/api/queues/workflows/get-workflow.md.
 func (c *Client) GetWorkflow(ctx context.Context, request GetWorkflowRequest, options ...ytr.CallOption) (*Result[Workflow], error) {
+	query := make(url.Values)
+	if request.Localized != nil {
+		query.Add("localized", ""+strconv.FormatBool(*request.Localized))
+	}
+
+	options = append([]ytr.CallOption{ytr.WithQuery(query)}, options...)
 	return call[Workflow](ctx, c.raw, ytr.OpGetWorkflow, []string{request.WorkflowID}, nil, false, options...)
 }
 
@@ -1619,6 +1649,12 @@ func (c *Client) ListApplications(ctx context.Context, request ListApplicationsR
 
 // ListIssueExternalLinks calls https://yandex.ru/support/tracker/ru/api/issues/get-external-links.md.
 func (c *Client) ListIssueExternalLinks(ctx context.Context, request ListIssueExternalLinksRequest, options ...ytr.CallOption) (*Result[[]*ExternalIssueLink], error) {
+	query := make(url.Values)
+	if request.Origin != nil {
+		query.Add("origin", ""+*request.Origin)
+	}
+
+	options = append([]ytr.CallOption{ytr.WithQuery(query)}, options...)
 	return call[[]*ExternalIssueLink](ctx, c.raw, ytr.OpListIssueExternalLinks, []string{request.IssueID}, nil, false, options...)
 }
 
@@ -1635,6 +1671,12 @@ func (c *Client) CreateIssueExternalLink(ctx context.Context, request CreateIssu
 
 // DeleteIssueExternalLink calls https://yandex.ru/support/tracker/ru/api/issues/delete-external-link.md.
 func (c *Client) DeleteIssueExternalLink(ctx context.Context, request DeleteIssueExternalLinkRequest, options ...ytr.CallOption) (*Result[struct{}], error) {
+	query := make(url.Values)
+	if request.Backlink != nil {
+		query.Add("backlink", ""+strconv.FormatBool(*request.Backlink))
+	}
+
+	options = append([]ytr.CallOption{ytr.WithQuery(query)}, options...)
 	return call[struct{}](ctx, c.raw, ytr.OpDeleteIssueExternalLink, []string{request.IssueID, request.LinkID}, nil, true, options...)
 }
 
@@ -1728,4 +1770,92 @@ func (c *Client) DeleteGaps(ctx context.Context, request DeleteGapsRequest, opti
 
 	options = append([]ytr.CallOption{ytr.WithQuery(query)}, options...)
 	return call[struct{}](ctx, c.raw, ytr.OpDeleteGaps, []string{}, nil, true, options...)
+}
+
+// SearchQueues calls https://yandex.ru/support/tracker/ru/api/queues/search-queues.md.
+func (c *Client) SearchQueues(ctx context.Context, request SearchQueuesRequest, options ...ytr.CallOption) (*Result[[]*Queue], error) {
+	query := make(url.Values)
+	if request.IsDeleted != nil {
+		query.Add("isDeleted", ""+strconv.FormatBool(*request.IsDeleted))
+	}
+	if request.PerPage != nil {
+		query.Add("perPage", ""+strconv.FormatInt(*request.PerPage, 10))
+	}
+	if request.From != nil {
+		query.Add("from", ""+strconv.FormatInt(*request.From, 10))
+	}
+	if request.Fields != nil {
+		query.Add("fields", strings.Join(request.Fields, ","))
+	}
+	if request.Expand != nil {
+		query.Add("expand", strings.Join(request.Expand, ","))
+	}
+
+	options = append([]ytr.CallOption{ytr.WithQuery(query)}, options...)
+	return call[[]*Queue](ctx, c.raw, ytr.OpSearchQueues, []string{}, request.Body, false, options...)
+}
+
+// ListQueueMailAliases calls https://yandex.ru/support/tracker/ru/api/queues/get-mail-aliases.md.
+func (c *Client) ListQueueMailAliases(ctx context.Context, request ListQueueMailAliasesRequest, options ...ytr.CallOption) (*Result[[]*QueueMailAlias], error) {
+	return call[[]*QueueMailAlias](ctx, c.raw, ytr.OpListQueueMailAliases, []string{request.QueueID}, nil, false, options...)
+}
+
+// GetQueueMailAlias calls https://yandex.ru/support/tracker/ru/api/queues/get-mail-alias.md.
+func (c *Client) GetQueueMailAlias(ctx context.Context, request GetQueueMailAliasRequest, options ...ytr.CallOption) (*Result[QueueMailAlias], error) {
+	return call[QueueMailAlias](ctx, c.raw, ytr.OpGetQueueMailAlias, []string{request.QueueID, request.AliasID}, nil, false, options...)
+}
+
+// CreateQueueMailAlias calls https://yandex.ru/support/tracker/ru/api/queues/post-mail-alias.md.
+func (c *Client) CreateQueueMailAlias(ctx context.Context, request CreateQueueMailAliasRequest, options ...ytr.CallOption) (*Result[QueueMailAlias], error) {
+	return call[QueueMailAlias](ctx, c.raw, ytr.OpCreateQueueMailAlias, []string{request.QueueID}, request.Body, false, options...)
+}
+
+// UpdateQueueMailAlias calls https://yandex.ru/support/tracker/ru/api/queues/patch-mail-alias.md.
+func (c *Client) UpdateQueueMailAlias(ctx context.Context, request UpdateQueueMailAliasRequest, options ...ytr.CallOption) (*Result[QueueMailAlias], error) {
+	return call[QueueMailAlias](ctx, c.raw, ytr.OpUpdateQueueMailAlias, []string{request.QueueID, request.AliasID}, request.Body, false, options...)
+}
+
+// DeleteQueueMailAlias calls https://yandex.ru/support/tracker/ru/api/queues/delete-mail-alias.md.
+func (c *Client) DeleteQueueMailAlias(ctx context.Context, request DeleteQueueMailAliasRequest, options ...ytr.CallOption) (*Result[struct{}], error) {
+	return call[struct{}](ctx, c.raw, ytr.OpDeleteQueueMailAlias, []string{request.QueueID, request.AliasID}, nil, true, options...)
+}
+
+// ValidateQueueFetchMail calls https://yandex.ru/support/tracker/ru/api/queues/validate-fetch-mail.md.
+func (c *Client) ValidateQueueFetchMail(ctx context.Context, request ValidateQueueFetchMailRequest, options ...ytr.CallOption) (*Result[struct{}], error) {
+	query := make(url.Values)
+	if request.AliasID != nil {
+		query.Add("aliasId", ""+*request.AliasID)
+	}
+
+	options = append([]ytr.CallOption{ytr.WithQuery(query)}, options...)
+	return call[struct{}](ctx, c.raw, ytr.OpValidateQueueFetchMail, []string{request.QueueID}, request.Body, true, options...)
+}
+
+// ValidateQueueSendMail calls https://yandex.ru/support/tracker/ru/api/queues/validate-send-mail.md.
+func (c *Client) ValidateQueueSendMail(ctx context.Context, request ValidateQueueSendMailRequest, options ...ytr.CallOption) (*Result[struct{}], error) {
+	query := make(url.Values)
+	if request.AliasID != nil {
+		query.Add("aliasId", ""+*request.AliasID)
+	}
+
+	options = append([]ytr.CallOption{ytr.WithQuery(query)}, options...)
+	return call[struct{}](ctx, c.raw, ytr.OpValidateQueueSendMail, []string{request.QueueID}, request.Body, true, options...)
+}
+
+// CopyWorkflow calls https://yandex.ru/support/tracker/ru/api/queues/workflows/copy-workflow.md.
+func (c *Client) CopyWorkflow(ctx context.Context, request CopyWorkflowRequest, options ...ytr.CallOption) (*Result[Workflow], error) {
+	query := make(url.Values)
+	query.Add("queue", ""+request.Queue)
+
+	options = append([]ytr.CallOption{ytr.WithQuery(query)}, options...)
+	return call[Workflow](ctx, c.raw, ytr.OpCopyWorkflow, []string{request.WorkflowID}, request.Body, false, options...)
+}
+
+// CreateWorkflowAction calls https://yandex.ru/support/tracker/ru/api/queues/workflows/post-workflow-action.md.
+func (c *Client) CreateWorkflowAction(ctx context.Context, request CreateWorkflowActionRequest, options ...ytr.CallOption) (*Result[Workflow], error) {
+	query := make(url.Values)
+	query.Add("version", ""+strconv.FormatInt(request.Version, 10))
+
+	options = append([]ytr.CallOption{ytr.WithQuery(query)}, options...)
+	return call[Workflow](ctx, c.raw, ytr.OpCreateWorkflowAction, []string{request.WorkflowID, request.StatusID}, request.Body, false, options...)
 }
