@@ -83,3 +83,17 @@ func TestAdapterDiscardsIssueOnTrailingJSON(t *testing.T) {
 }
 
 func (f transport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestAdapterRejectsUninitializedClient(t *testing.T) {
+	t.Parallel()
+	wrapped, err := typed.FromClient(new(ytr.Client))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, adapter := range []tracker.Adapter{{}, {Client: new(typed.Client)}, {Client: wrapped}} {
+		issue, err := adapter.GetIssue(t.Context(), "SDK-1")
+		if err == nil || issue != (integration.Issue{}) {
+			t.Fatal(issue, err)
+		}
+	}
+}

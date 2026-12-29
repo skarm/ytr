@@ -53,6 +53,10 @@ func Header(name, value string) CallOption {
 }
 
 func optionsFor(options []CallOption) (callOptions, error) {
+	if len(options) == 0 {
+		return callOptions{}, nil
+	}
+
 	result := callOptions{query: make(url.Values), headers: make(http.Header)}
 
 	for _, option := range options {

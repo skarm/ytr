@@ -25,3 +25,19 @@ func TestRequestHeaderPolicy(t *testing.T) {
 		}
 	}
 }
+
+func TestTokenAlphabet(t *testing.T) {
+	// RFC 9110 §5.6.2 defines a token as one or more visible ASCII
+	// characters excluding these delimiters.
+	const delimiters = `"(),/:;<=>?@[\]{}`
+	if httpheader.ValidToken("") {
+		t.Fatal("empty token accepted")
+	}
+	for i := range 256 {
+		name := "x" + string([]byte{byte(i)}) + "z"
+		want := i >= '!' && i <= '~' && !strings.ContainsRune(delimiters, rune(i))
+		if httpheader.ValidToken(name) != want {
+			t.Errorf("name %q: want valid=%t", name, want)
+		}
+	}
+}

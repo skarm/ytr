@@ -169,7 +169,8 @@ func readLimited(reader io.Reader, limit, contentLength int64) ([]byte, error) {
 }
 
 func readWithHint(reader io.Reader, length, limit int64) ([]byte, error) {
-	if length <= 0 || length > limit || length > defaultResponseLimit {
+	// For small bodies the default read buffer already has room for EOF.
+	if length < bytes.MinRead/2 || length > limit || length > defaultResponseLimit {
 		return io.ReadAll(reader)
 	}
 

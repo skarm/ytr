@@ -472,14 +472,17 @@ func TestJSONResponseWhitespaceMatchesDecoder(t *testing.T) {
 }
 
 func TestBufferedResponseUsesContentLengthOnlyAsAHint(t *testing.T) {
-	for _, length := range []int64{-1, 2, 4, 1 << 50} {
-		stream := &streamingBody{reader: strings.NewReader("1234")}
-		c := limitedStreamingClient(t, 4, func(*http.Request) (*http.Response, error) {
-			return &http.Response{StatusCode: 200, ContentLength: length, Body: stream}, nil
-		})
-		response, err := c.GetCurrentUser(context.Background())
-		if err != nil || response == nil || string(response.Body) != "1234" || stream.closes != 1 {
-			t.Fatalf("content length=%d response=%+v error=%v closes=%d", length, response, err, stream.closes)
+	for _, document := range []string{"1234", `"` + strings.Repeat("x", 1024) + `"`} {
+		size := int64(len(document))
+		for _, length := range []int64{-1, size / 2, size, 1 << 50} {
+			stream := &streamingBody{reader: strings.NewReader(document)}
+			c := limitedStreamingClient(t, size, func(*http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: 200, ContentLength: length, Body: stream}, nil
+			})
+			response, err := c.GetCurrentUser(t.Context())
+			if err != nil || response == nil || string(response.Body) != document || stream.closes != 1 {
+				t.Fatalf("size=%d content length=%d response=%+v error=%v closes=%d", size, length, response, err, stream.closes)
+			}
 		}
 	}
 }

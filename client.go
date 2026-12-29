@@ -34,7 +34,7 @@ type Config struct {
 
 // Client executes Tracker operations with caller-supplied credentials.
 // It can be shared by goroutines when its token source and transport also
-// support concurrent use.
+// support concurrent use. Create a client with New before issuing requests.
 type Client struct {
 	base          *url.URL
 	http          *http.Client
@@ -78,6 +78,10 @@ func (c *Client) newRequest(ctx context.Context, method, path string, body io.Re
 		return nil, err
 	}
 
+	if c == nil || c.base == nil {
+		return nil, errors.New("ytr: uninitialized client")
+	}
+
 	address := c.base.String() + path
 	if query := options.query.Encode(); query != "" {
 		address += "?" + query
@@ -88,7 +92,10 @@ func (c *Client) newRequest(ctx context.Context, method, path string, body io.Re
 		return nil, err
 	}
 
-	req.Header = options.headers.Clone()
+	if len(options.headers) != 0 {
+		req.Header = options.headers.Clone()
+	}
+
 	if _, supplied := req.Header["User-Agent"]; !supplied {
 		req.Header.Set("User-Agent", "ytr-go")
 	}

@@ -401,3 +401,11 @@ func client(t *testing.T, fn transportFunc) *ytr.Client {
 	}
 	return c
 }
+
+func TestUninitializedClientReturnsError(t *testing.T) {
+	for _, c := range []*ytr.Client{nil, new(ytr.Client)} {
+		if response, err := c.GetCurrentUser(t.Context()); err == nil || response != nil {
+			t.Fatalf("uninitialized client returned %v, %v", response, err)
+		}
+	}
+}
