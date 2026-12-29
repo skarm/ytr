@@ -933,3 +933,26 @@ func TestVerifyCapturedDocumentsRejectsUnencodableFacts(t *testing.T) {
 		t.Fatal("different malformed examples treated as equal")
 	}
 }
+
+func BenchmarkExtractDocumentTable(b *testing.B) {
+	body := []byte("## Формат ответа {#answer}\nПараметр | Описание | Тип данных\n---|---|---\n" +
+		strings.Repeat("`key` | [Ссылка](#issue) на **задачу** | Строка\n", 50))
+	b.ReportAllocs()
+	b.SetBytes(int64(len(body)))
+	for b.Loop() {
+		document, err := apidoc.ExtractDocument("api/issues.md", body)
+		if err != nil || len(document.Fields) != 50 {
+			b.Fatalf("fields=%d err=%v", len(document.Fields), err)
+		}
+	}
+}
+
+func TestRouteTemplateInMethodBanner(t *testing.T) {
+	body := `<p>POST</p>
+<pre><code>https://api.tracker.yandex.net/v3/workflows/{id}/_copy?queue={queue}</code></pre>
+POST /v3/workflows/W21/_copy?queue=SDK`
+	doc, err := apidoc.ExtractDocument("api/copy.md", []byte(body))
+	if err != nil || len(doc.Signatures) != 2 || doc.Signatures[0] != "POST /v3/workflows/W21/_copy" || doc.Signatures[1] != "POST /v3/workflows/{id}/_copy" {
+		t.Fatalf("routes %v, error %v", doc.Signatures, err)
+	}
+}

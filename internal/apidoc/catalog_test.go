@@ -186,3 +186,37 @@ func TestCatalogDoesNotReserveUnrelatedGoIdentifiers(t *testing.T) {
 		}
 	}
 }
+
+func TestSupplementCannotReplacePrimarySignature(t *testing.T) {
+	catalog, sources, index := fixture()
+	supplement := sources.Pages[0]
+	supplement.Path = "api/issues/supplement.md"
+	supplement.URL = "https://yandex.ru/support/tracker/ru/" + supplement.Path
+	sources.Pages = append(sources.Pages, supplement)
+	sources.Pages[0].Signatures = nil
+	index += "- [Supplement](" + supplement.URL + ")\n"
+	if err := apidoc.Check(catalog, sources, index); err == nil || !strings.Contains(err.Error(), "GetIssue") {
+		t.Fatalf("supplementary signature masked missing primary route: %v", err)
+	}
+}
+
+func TestInventoryChecksSourceRevisions(t *testing.T) {
+	catalog, sources, index := fixture()
+	sources.IndexURL = "https://yandex.ru/support/tracker/ru/llms.txt?revision=r2"
+	if err := apidoc.Check(catalog, sources, index); err == nil {
+		t.Fatal("stale source index accepted")
+	}
+	sources.IndexURL = ""
+	sources.Pages[0].URL += "&revision=r2"
+	if err := apidoc.Check(catalog, sources, index); err == nil {
+		t.Fatal("conflicting source page revisions accepted")
+	}
+}
+
+func TestIndexAnchorsIdentifyOnePage(t *testing.T) {
+	catalog, sources, index := fixture()
+	index += strings.ReplaceAll(index, "?revision=r1", "#query")
+	if err := apidoc.Check(catalog, sources, index); err != nil {
+		t.Fatalf("anchor treated as a separate page: %v", err)
+	}
+}

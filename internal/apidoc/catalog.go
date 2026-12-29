@@ -154,7 +154,7 @@ func Check(c Catalog, s Sources, index string) error {
 		return err
 	}
 
-	if err := checkPages(s, index); err != nil {
+	if err := checkPages(s, index, c.Revision); err != nil {
 		return err
 	}
 
@@ -238,30 +238,41 @@ func indexRevision(index string) (string, error) {
 	var revision string
 
 	for _, match := range apiPageLinkPattern.FindAllStringSubmatch(index, -1) {
-		link, _, _ := strings.Cut(match[1], "#")
-
-		_, query, found := strings.Cut(link, "?")
-		if !found {
-			continue
-		}
-
-		values, err := url.ParseQuery(query)
+		next, err := linkRevision(match[1], revision)
 		if err != nil {
-			return "", fmt.Errorf("invalid documentation index query: %w", err)
+			return "", err
 		}
 
-		for _, value := range values["revision"] {
-			digits, ok := strings.CutPrefix(value, "r")
-			if !ok || digits == "" || strings.Trim(digits, "0123456789") != "" {
-				return "", fmt.Errorf("invalid documentation index revision %q", value)
-			}
+		revision = next
+	}
 
-			if revision != "" && value != revision {
-				return "", fmt.Errorf("documentation index revision mismatch: %s and %s", revision, value)
-			}
+	return revision, nil
+}
 
-			revision = value
+func linkRevision(raw, revision string) (string, error) {
+	link, _, _ := strings.Cut(raw, "#")
+
+	_, query, found := strings.Cut(link, "?")
+	if !found {
+		return revision, nil
+	}
+
+	values, err := url.ParseQuery(query)
+	if err != nil {
+		return "", fmt.Errorf("invalid documentation query: %w", err)
+	}
+
+	for _, value := range values["revision"] {
+		digits, ok := strings.CutPrefix(value, "r")
+		if !ok || digits == "" || strings.Trim(digits, "0123456789") != "" {
+			return "", fmt.Errorf("invalid documentation revision %q", value)
 		}
+
+		if revision != "" && value != revision {
+			return "", fmt.Errorf("documentation revision mismatch: %s and %s", revision, value)
+		}
+
+		revision = value
 	}
 
 	return revision, nil
@@ -350,11 +361,19 @@ func validateEncoding(op Operation) error {
 	return nil
 }
 
-func checkPages(s Sources, index string) error {
+func checkPages(s Sources, index, revision string) error {
+	if _, err := linkRevision(s.IndexURL, revision); err != nil {
+		return fmt.Errorf("source index: %w", err)
+	}
+
 	expected := IndexURLs(index)
 	seen := map[string]bool{}
 
 	for _, p := range s.Pages {
+		if _, err := linkRevision(p.URL, revision); err != nil {
+			return fmt.Errorf("source %s: %w", p.Path, err)
+		}
+
 		identity := stripURLQuery(p.URL)
 		if identity != "https://yandex.ru/support/tracker/ru/"+p.Path {
 			return fmt.Errorf("source path %s does not match URL %s", p.Path, p.URL)
@@ -404,10 +423,18 @@ func checkPageOperations(p Page, operations map[string]Operation, covered map[st
 			return fmt.Errorf("uncovered signature: %s: %s", p.Path, sig)
 		}
 
-		covered[op.Name] = true
+		if op.Source == p.Path {
+			covered[op.Name] = true
+		}
 	}
 
 	return nil
 }
 
-func stripURLQuery(raw string) string { return strings.SplitN(raw, "?", 2)[0] }
+func stripURLQuery(raw string) string {
+	if i := strings.IndexAny(raw, "?#"); i >= 0 {
+		return raw[:i]
+	}
+
+	return raw
+}

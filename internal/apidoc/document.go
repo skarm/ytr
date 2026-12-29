@@ -11,7 +11,9 @@ import (
 )
 
 var (
+	documentMarkup        = strings.NewReplacer("`", "", "**", "", "\\|", "|") //nolint:gochecknoglobals // Reuse the same concurrency-safe markup rules across cells and pages.
 	documentLinkPattern   = regexp.MustCompile(`\[([^\]]+)\]\([^)]*\)`)
+	documentHTMLRoute     = regexp.MustCompile(`<p>(GET|POST|PUT|PATCH|DELETE)</p>\s*<pre><code>https://api\.tracker\.yandex\.net(/v[23]/[^?\s<]+)(?:\?[^<]*)?</code></pre>`)
 	documentRoutePattern  = regexp.MustCompile(`(?m)(GET|POST|PUT|PATCH|DELETE)\s+(?:https://api\.tracker\.yandex\.net)?(/v[23]/[^\s<\x60?]+)`)
 	documentIndexRevision = regexp.MustCompile(`(?m)^> \*\*Documentation Index:\*\* Fetch the complete configuration index at https://yandex\.ru/support/tracker/ru/llms\.txt\?revision=(r[0-9]+)\s*$`)
 	documentStatusPattern = regexp.MustCompile("(?:кодом|код)\\s+`?([2-5][0-9]{2})")
@@ -75,6 +77,15 @@ func ExtractDocument(path string, body []byte) (Document, error) {
 	for _, match := range documentRoutePattern.FindAllStringSubmatch(string(body), -1) {
 		signature := match[1] + " " + strings.TrimRight(match[2], "/")
 		if !containsString(p.document.Signatures, signature) {
+			p.document.Signatures = append(p.document.Signatures, signature)
+		}
+	}
+
+	// Some pages show a concrete ID in the HTTP example and publish the
+	// parameterized route only in the method banner.
+	for _, match := range documentHTMLRoute.FindAllStringSubmatch(string(body), -1) {
+		signature := match[1] + " " + strings.TrimRight(match[2], "/")
+		if strings.Contains(signature, "{") && !hasRouteShape(p.document.Signatures, signature) {
 			p.document.Signatures = append(p.document.Signatures, signature)
 		}
 	}
@@ -289,7 +300,7 @@ func splitDocumentCells(line string) []string {
 
 func plainDocumentText(value string) string {
 	value = documentLinkPattern.ReplaceAllString(value, "$1")
-	value = strings.NewReplacer("`", "", "**", "", "\\|", "|").Replace(value)
+	value = documentMarkup.Replace(value)
 
 	return strings.Join(strings.Fields(value), " ")
 }
@@ -302,6 +313,17 @@ func isDocumentHeader(cells []string) bool {
 func containsString(values []string, value string) bool {
 	for _, existing := range values {
 		if value == existing {
+			return true
+		}
+	}
+
+	return false
+}
+
+func hasRouteShape(signatures []string, signature string) bool {
+	shape := RouteShape(signature)
+	for _, other := range signatures {
+		if RouteShape(other) == shape {
 			return true
 		}
 	}

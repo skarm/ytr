@@ -2,7 +2,6 @@ package main
 
 import (
 	"crypto/sha256"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -43,22 +42,71 @@ func TestOnlineReportRejectsInventoryDirectoryBeforeFetching(t *testing.T) {
 	}
 }
 
-func TestOnlineCommandChecksBothSuccessAndFailure(t *testing.T) {
+func TestSnapshotRebuildsReviewedFactsAndPreservesThemOnDrift(t *testing.T) {
+	doc := newCommandInventory(t)
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "api"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	page := filepath.Join(root, "api", "get.md")
+	if err := os.WriteFile(page, doc, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const file = "api/documentation.json"
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := execute(false, "", root, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := check(false); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(page, append(doc, []byte("Unreviewed change")...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := execute(false, "", root, ""); err == nil || !strings.Contains(err.Error(), "source hash") {
+		t.Fatalf("unreviewed page: %v", err)
+	}
+	after, err := os.ReadFile(file)
+	if err != nil || string(after) != string(before) {
+		t.Fatalf("rejected snapshot changed the reviewed file: %v", err)
+	}
+}
+
+func newCommandInventory(t *testing.T) []byte {
+	t.Helper()
 	t.Chdir(t.TempDir())
-	os.Mkdir("api", 0o755)
+	if err := os.Mkdir("api", 0o755); err != nil {
+		t.Fatal(err)
+	}
 	doc := []byte("GET https://api.tracker.yandex.net/v3/items\n")
 	url := "https://yandex.ru/support/tracker/ru/api/get.md?revision=r1"
 	index := "- [Get](" + url + ")\n"
 	catalog := apidoc.Catalog{Revision: "r1", VerifiedOn: "2026-10-30", Operations: []apidoc.Operation{{Name: "GetItem", Method: "GET", Path: "/v3/items", Request: "none", Response: "json", Source: "api/get.md"}}}
 	sources := apidoc.Sources{Pages: []apidoc.Page{{Path: "api/get.md", URL: url, SHA256: fmt.Sprintf("%x", sha256.Sum256(doc)), ContentSHA256: apidoc.ContentDigest(doc), Operations: []string{"GetItem"}, Signatures: []string{"GET /v3/items"}}}}
 	for name, value := range map[string]any{"catalog.json": catalog, "sources.json": sources} {
-		data, _ := json.Marshal(value)
-		if err := os.WriteFile(filepath.Join("api", name), data, 0o600); err != nil {
+		if err := apidoc.WriteJSON(filepath.Join("api", name), value); err != nil {
 			t.Fatal(err)
 		}
 	}
-	os.WriteFile("api/index.txt", []byte(index), 0o600)
+	if err := os.WriteFile("api/index.txt", []byte(index), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	writeExtraInventory(t, catalog, sources, doc)
+	return doc
+}
+
+func TestOnlineCommandChecksBothSuccessAndFailure(t *testing.T) {
+	doc := newCommandInventory(t)
+	index, err := os.ReadFile("api/index.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
 	original := http.DefaultTransport
 	t.Cleanup(func() { http.DefaultTransport = original })
 	http.DefaultTransport = localTransport(func(r *http.Request) (*http.Response, error) {
@@ -68,7 +116,7 @@ func TestOnlineCommandChecksBothSuccessAndFailure(t *testing.T) {
 		}
 		body := doc
 		if strings.Contains(r.URL.String(), "llms.txt") {
-			body = []byte(index)
+			body = index
 		}
 		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(string(body)))}, nil
 	})
@@ -89,10 +137,11 @@ func TestMainCLIExitStatusAndOfflineDefault(t *testing.T) {
 	for _, tc := range []struct {
 		dir  string
 		code int
-	}{{source, 0}, {t.TempDir(), 1}} {
+		args string
+	}{{source, 0, ""}, {t.TempDir(), 1, ""}, {source, 2, "typo -online"}} {
 		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestCLIHelperProcess$")
 		cmd.Dir = tc.dir
-		cmd.Env = append(os.Environ(), "YTR_CHECKDOCS_HELPER=1")
+		cmd.Env = append(os.Environ(), "YTR_CHECKDOCS_HELPER=1", "YTR_CHECKDOCS_ARGS="+tc.args)
 		output, err := cmd.CombinedOutput()
 		code := 0
 		failure := &exec.ExitError{}
@@ -149,7 +198,7 @@ func TestCLIHelperProcess(_ *testing.T) {
 	if os.Getenv("YTR_CHECKDOCS_HELPER") != "1" {
 		return
 	}
-	os.Args = []string{"checkdocs"}
+	os.Args = append([]string{"checkdocs"}, strings.Fields(os.Getenv("YTR_CHECKDOCS_ARGS"))...)
 	flag.CommandLine = flag.NewFlagSet("checkdocs", flag.ExitOnError)
 	http.DefaultTransport = localTransport(func(*http.Request) (*http.Response, error) { return nil, errors.New("unexpected network access") })
 	main()

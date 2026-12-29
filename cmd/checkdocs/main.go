@@ -23,6 +23,11 @@ func main() {
 
 	flag.Parse()
 
+	if flag.NArg() != 0 {
+		fmt.Fprintf(os.Stderr, "checkdocs: unexpected argument %q\n", flag.Arg(0))
+		os.Exit(2)
+	}
+
 	if err := execute(*online, *report, *snapshot, *accept); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
