@@ -404,3 +404,45 @@ func TestPaginationFollowsNextWithRepeatedAndBareParameters(t *testing.T) {
 		t.Fatalf("calls=%d visits=%d error=%v; want two pages", calls, visits, err)
 	}
 }
+
+func TestPaginationResolvesSameOriginLinks(t *testing.T) {
+	for _, tc := range []struct {
+		base, link string
+		want       error
+	}{
+		{"https://fixture.test", "<https://FIXTURE.test:443/v3/queues?page=2>; rel=next", nil},
+		{"http://fixture.test:80", "<http://fixture.test/v3/queues?page=2>; rel=next", nil},
+		{"http://fixture.test:8080", "<http://fixture.test:08080/v3/queues?page=2>; rel=next", nil},
+		{"http://fixture.test:8080", "<http://fixture.test/v3/queues?page=2>; rel=next", ytr.ErrUnsafeLink},
+		{"https://fixture.test", "<>; rel=self, <?page=2>; rel=next", nil},
+		{"https://fixture.test", "<>; rel=next", ytr.ErrPaginationCycle},
+	} {
+		t.Run(tc.link, func(t *testing.T) {
+			cfg := validConfig()
+			cfg.BaseURL = tc.base
+			calls := 0
+			cfg.HTTPClient = &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+				calls++
+				resp := reply(200, "[]")
+				if calls == 1 {
+					resp.Header.Set("Link", tc.link)
+				} else if r.URL.String() != tc.base+"/v3/queues?page=2" {
+					t.Errorf("unexpected next request %s", r.URL)
+				}
+				return resp, nil
+			})}
+			c, err := ytr.New(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = c.Paginate(t.Context(), ytr.OpListQueues, nil, nil, func(*ytr.Response) error { return nil }, ytr.Query("page", "1"))
+			wantCalls := 2
+			if tc.want != nil {
+				wantCalls = 1
+			}
+			if !errors.Is(err, tc.want) || calls != wantCalls {
+				t.Fatalf("calls=%d err=%v, want %d and %v", calls, err, wantCalls, tc.want)
+			}
+		})
+	}
+}

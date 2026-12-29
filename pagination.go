@@ -15,6 +15,7 @@ type linkState struct{ angle, quoted, escaped bool }
 
 // NextLink reads Link rel=next, including multiple Link headers and relation
 // lists. It returns an untrusted URL; Paginate validates it before sending auth.
+// An empty next reference points back to this page and returns ErrPaginationCycle.
 // Links with an anchor parameter are ignored; anchor contexts are unsupported.
 func (r *Response) NextLink() (string, error) {
 	var next string
@@ -149,7 +150,7 @@ func (c *Client) safeNextQuery(path, link string) (url.Values, error) {
 	}
 
 	next := base.ResolveReference(relative)
-	if next.Scheme != base.Scheme || !strings.EqualFold(next.Host, base.Host) {
+	if next.Scheme != base.Scheme || !strings.EqualFold(next.Hostname(), base.Hostname()) || originPort(next) != originPort(base) {
 		return nil, ErrUnsafeLink
 	}
 
@@ -163,6 +164,19 @@ func (c *Client) safeNextQuery(path, link string) (url.Values, error) {
 	}
 
 	return query, nil
+}
+
+// RFC 9110 section 4.3.1 normalizes omitted ports and leading zeros.
+func originPort(u *url.URL) string {
+	if port := u.Port(); port != "" {
+		return strings.TrimLeft(port, "0")
+	}
+
+	if u.Scheme == "https" {
+		return "443"
+	}
+
+	return "80"
 }
 
 func (s *linkState) separator(ch byte) bool {
@@ -205,7 +219,7 @@ func parseNextLink(link string) (string, error) {
 	link = strings.Trim(link, " \t")
 
 	end := strings.IndexByte(link, '>')
-	if !strings.HasPrefix(link, "<") || end < 2 || strings.ContainsAny(link[1:end], " \t\r\n<\"\\") {
+	if !strings.HasPrefix(link, "<") || end < 1 || strings.ContainsAny(link[1:end], " \t\r\n<\"\\") {
 		return "", errors.New("ytr: malformed Link header")
 	}
 
@@ -220,6 +234,10 @@ func parseNextLink(link string) (string, error) {
 
 	for relation := range strings.SplitSeq(params.relation, " ") {
 		if strings.EqualFold(relation, "next") {
+			if end == 1 {
+				return "", ErrPaginationCycle
+			}
+
 			return link[1:end], nil
 		}
 	}
