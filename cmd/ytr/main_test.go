@@ -16,10 +16,12 @@ func TestCLIProcessUsesExpectedStreamsAndExitStatus(t *testing.T) {
 		args   string
 		code   int
 		output string
-	}{{"help GetIssue", 0, "issueID"}, {"Unknown", 2, "unknown operation"}, {"GetCurrentUser", 2, "YTR_TOKEN is required"}} {
+	}{{"help GetIssue", 0, "Path arguments: issueID"}, {"Unknown", 2, "unknown operation"}, {"-unknown", 2, "flag provided but not defined"}, {"GetCurrentUser", 2, "YTR_TOKEN is required"}} {
 		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestCLIHelperProcess$")
 		cmd.Env = append(os.Environ(), "YTR_CLI_HELPER=1", "YTR_CLI_TEST_ARGS="+tc.args, "YTR_TOKEN=")
-		output, err := cmd.CombinedOutput()
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+		err := cmd.Run()
 		code := 0
 		failure := &exec.ExitError{}
 		if errors.As(err, &failure) {
@@ -27,8 +29,12 @@ func TestCLIProcessUsesExpectedStreamsAndExitStatus(t *testing.T) {
 		} else if err != nil {
 			t.Fatal(err)
 		}
-		if code != tc.code || !strings.Contains(string(output), tc.output) {
-			t.Fatalf("%s: exit %d, output %s", tc.args, code, output)
+		want, empty := &stdout, &stderr
+		if tc.code != 0 {
+			want, empty = &stderr, &stdout
+		}
+		if code != tc.code || strings.Count(want.String(), tc.output) != 1 || empty.Len() != 0 {
+			t.Fatalf("%s: exit %d, stdout %q, stderr %q", tc.args, code, stdout.String(), stderr.String())
 		}
 	}
 }
@@ -69,4 +75,19 @@ func TestCLIHelperProcess(_ *testing.T) {
 	os.Args = append([]string{"ytr"}, strings.Fields(os.Getenv("YTR_CLI_TEST_ARGS"))...)
 	main()
 	os.Exit(0)
+}
+
+func TestCLIErrorReportingDoesNotBlockExit(t *testing.T) {
+	stream := newBlockedCLIStream()
+	defer stream.Close()
+	done := make(chan struct{})
+	go func() {
+		reportCLIError(stream, errors.New("fixture"))
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("blocked stderr prevented exit")
+	}
 }

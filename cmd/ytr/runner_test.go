@@ -447,7 +447,7 @@ func TestTimeoutFlagControlsTheRealHTTPClient(t *testing.T) {
 }
 
 func TestPositiveTimeoutBoundaryAndUnusedFileFlags(t *testing.T) {
-	s, _, err := parseFlags([]string{"-timeout", "1ns"}, io.Discard)
+	s, _, err := parseFlags([]string{"-timeout", "1ns"})
 	if err != nil || s.timeout != time.Nanosecond {
 		t.Fatal(s.timeout, err)
 	}
@@ -678,3 +678,29 @@ func (s *blockedCLIStream) Read([]byte) (int, error) {
 }
 func (s *blockedCLIStream) Write([]byte) (int, error) { return s.Read(nil) }
 func (s *blockedCLIStream) Close() error              { s.close.Do(func() { close(s.closed) }); return s.closeErr }
+
+func TestCLIFlagHelpReportsOutputFailure(t *testing.T) {
+	r, _ := command(nil)
+	sentinel := errors.New("help write failed")
+	r.stderr = errorWriter{sentinel}
+	if err := r.run(t.Context(), []string{"-h"}); !errors.Is(err, sentinel) || exitCode(err) != 1 {
+		t.Fatal(err)
+	}
+}
+
+func TestCLIFlagHelpHonorsDeadline(t *testing.T) {
+	r, _ := command(nil)
+	stream := newBlockedCLIStream()
+	defer stream.Close()
+	r.stderr = stream
+	done := make(chan error, 1)
+	go func() { done <- r.run(t.Context(), []string{"-timeout", "100ms", "-help"}) }()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatal(err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("help blocked past deadline")
+	}
+}

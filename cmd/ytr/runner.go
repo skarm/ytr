@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"net/http"
@@ -21,11 +20,7 @@ type runner struct {
 }
 
 func (r runner) run(ctx context.Context, args []string) (err error) {
-	s, args, err := parseFlags(args, r.stderr)
-	if errors.Is(err, flag.ErrHelp) {
-		return nil
-	}
-
+	s, args, err := parseFlags(args)
 	if err != nil {
 		return &usageError{err}
 	}
@@ -36,6 +31,10 @@ func (r runner) run(ctx context.Context, args []string) (err error) {
 	stopStreams := context.AfterFunc(ctx, func() {
 		closeCLIStream(r.stdin)
 		closeCLIStream(r.stdout)
+
+		if s.flagHelp != nil {
+			closeCLIStream(r.stderr)
+		}
 	})
 	defer func() {
 		if ctx.Err() == nil {
@@ -62,6 +61,11 @@ func (r runner) run(ctx context.Context, args []string) (err error) {
 }
 
 func (r runner) runCommand(ctx context.Context, args []string, s settings) error {
+	if s.flagHelp != nil {
+		_, err := r.stderr.Write(s.flagHelp)
+		return err
+	}
+
 	if len(args) == 0 {
 		return writeUsage(r.stdout)
 	}

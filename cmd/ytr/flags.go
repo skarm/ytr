@@ -1,10 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -18,6 +18,7 @@ type settings struct {
 	data, file, filename, field, baseURL string
 	timeout                              time.Duration
 	all                                  bool
+	flagHelp                             []byte
 	query                                queryFlags
 	headers                              headerFlags
 }
@@ -31,10 +32,12 @@ type headerFlags struct {
 
 type usageError struct{ cause error }
 
-func parseFlags(args []string, diagnostics io.Writer) (settings, []string, error) {
+func parseFlags(args []string) (settings, []string, error) {
 	s := settings{query: queryFlags{make(url.Values)}}
 	flags := flag.NewFlagSet("ytr", flag.ContinueOnError)
-	flags.SetOutput(diagnostics)
+	// flag ignores output errors. Write help in runCommand under the CLI deadline.
+	var output bytes.Buffer
+	flags.SetOutput(&output)
 	flags.StringVar(&s.data, "data", "", "JSON, @file, or - for stdin")
 	flags.StringVar(&s.file, "file", "", "multipart file path, or - for stdin")
 	flags.StringVar(&s.filename, "filename", "", "multipart filename (required with -file -)")
@@ -46,7 +49,13 @@ func parseFlags(args []string, diagnostics io.Writer) (settings, []string, error
 	flags.Var(&s.headers, "header", "HTTP Name: value; repeat for additional headers")
 
 	if err := flags.Parse(args); err != nil {
-		return s, nil, err
+		if errors.Is(err, flag.ErrHelp) {
+			s.flagHelp = output.Bytes()
+			return s, nil, nil
+		}
+
+		// flag already included the parse error in its diagnostics.
+		return s, nil, errors.New(strings.TrimSuffix(output.String(), "\n"))
 	}
 
 	// An explicit empty string (e.g. -base-url "$ORIGIN") must not
